@@ -8,7 +8,7 @@ IntentDesk is a goal-driven payment investigation workspace. Instead of making s
 
 ## Project status
 
-Planning and initial implementation. The scope, architecture, development sequence, requirements, and demo script are in [`docs/`](docs/).
+The prototype includes a public product landing page, an explicitly demo-only access screen, and a working payment investigation workspace. It supports light and dark themes, responsive navigation, and the original reviewable intent workflow. The scope, architecture, development sequence, requirements, and demo script are in [`docs/`](docs/).
 
 ## Quick start
 
@@ -66,7 +66,7 @@ The site publishes a common rubric for all tracks; it does not publish separate 
 
 ## Data and privacy
 
-All records are synthetic and bundled with the app. Do not enter real payment credentials, personal information, or confidential business data. The prototype should clearly show each planned action and keep consequential actions behind explicit confirmation.
+All records are synthetic and bundled with the app. Demo access is not real authentication: no account is created, and no credentials are requested or stored. Do not enter real payment credentials, personal information, or confidential business data. The prototype should clearly show each planned action and keep consequential actions behind explicit confirmation.
 
 ## License
 
