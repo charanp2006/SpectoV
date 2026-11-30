@@ -161,6 +161,10 @@ function App() {
     setPendingPlan(null)
     setMessage('Plan cancelled. Workspace data was not changed.')
     setMessageKind('info')
+    setAuditEvents((events) => [
+      makeUiAudit('Workflow cancelled', 'cancelled', 'The user cancelled before execution.'),
+      ...events,
+    ])
   }
 
   return (
