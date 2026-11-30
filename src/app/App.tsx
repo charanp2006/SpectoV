@@ -1,4 +1,19 @@
 import { useMemo, useState, type FormEvent } from 'react'
+import {
+  ArrowCounterClockwise,
+  ArrowRight,
+  CalendarBlank,
+  CaretRight,
+  Check,
+  ClockCounterClockwise,
+  FileArrowDown,
+  FunnelSimple,
+  MagnifyingGlass,
+  ShieldCheck,
+  SquaresFour,
+  WarningCircle,
+  X,
+} from '@phosphor-icons/react'
 import { getDemoPayments, getTodayDate } from '../data/payments'
 import { buildPlan } from '../features/intent/buildPlan'
 import { executePlan } from '../features/intent/executePlan'
@@ -27,10 +42,18 @@ function formatCurrency(amount: number): string {
 }
 
 function formatTime(value: string): string {
-  return new Date(value).toLocaleTimeString('en-IN', {
+  return new Intl.DateTimeFormat('en-IN', {
     hour: '2-digit',
     minute: '2-digit',
-  })
+  }).format(new Date(value))
+}
+
+function formatDate(value: string): string {
+  return new Intl.DateTimeFormat('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date(`${value}T00:00:00`))
 }
 
 function App() {
@@ -57,7 +80,8 @@ function App() {
     [visiblePayments, filters.groupBy],
   )
   const todayFailures = demoPayments.filter(
-    (payment) => payment.createdAt.slice(0, 10) === today && payment.status === 'Failed',
+    (payment) =>
+      payment.createdAt.slice(0, 10) === today && payment.status === 'Failed',
   ).length
   const successRate = Math.round(
     (demoPayments.filter((payment) => payment.status === 'Succeeded').length /
@@ -131,6 +155,13 @@ function App() {
     setReportReady(false)
   }
 
+  function resetWorkspace() {
+    setFilters({ date: today, status: 'Failed', groupBy: 'reason' })
+    setPendingPlan(null)
+    setReportReady(false)
+    setMessage('')
+  }
+
   function confirmExport() {
     const rows = visiblePayments.map((payment) => ({
       id: payment.id,
@@ -150,7 +181,11 @@ function App() {
     link.click()
     URL.revokeObjectURL(href)
     setAuditEvents((events) => [
-      makeUiAudit('Export report', 'success', 'User confirmed the synthetic report export.'),
+      makeUiAudit(
+        'Export report',
+        'success',
+        'The synthetic report was exported after confirmation.',
+      ),
       ...events,
     ])
     setMessage('Synthetic report exported.')
@@ -162,265 +197,415 @@ function App() {
     setMessage('Plan cancelled. Workspace data was not changed.')
     setMessageKind('info')
     setAuditEvents((events) => [
-      makeUiAudit('Workflow cancelled', 'cancelled', 'The user cancelled before execution.'),
+      makeUiAudit(
+        'Workflow cancelled',
+        'cancelled',
+        'You cancelled before execution.',
+      ),
       ...events,
     ])
   }
 
   return (
     <div className="app-shell">
+      <a className="skip-link" href="#main-content">Skip to content</a>
+
       <aside className="sidebar">
-        <a className="brand" href="#" aria-label="IntentDesk home">
-          <span className="brand-mark">ID</span>
-          <span>
+        <a className="brand" href="#main-content" aria-label="IntentDesk home">
+          <span className="brand-mark"><SquaresFour size={22} weight="fill" /></span>
+          <span className="brand-copy">
             <strong>IntentDesk</strong>
-            <small>by SpectoV</small>
+            <small>Payments workspace</small>
           </span>
         </a>
-        <div className="workspace-label">WORKSPACE</div>
-        <nav aria-label="Main navigation">
-          <a className="nav-item active" href="#payments">
-            <span className="nav-icon">▦</span>
-            Payments
-          </a>
-          <a className="nav-item" href="#reports" onClick={(event) => event.preventDefault()}>
-            <span className="nav-icon">▤</span>
-            Reports
-            <span className="nav-soon">DEMO</span>
+
+        <div className="sidebar-section-label">Workspace</div>
+        <nav className="primary-nav" aria-label="Workspace navigation">
+          <a className="nav-item active" href="#payments" aria-current="page">
+            <SquaresFour size={20} weight="regular" />
+            <span>Payments</span>
           </a>
           <a className="nav-item" href="#activity">
-            <span className="nav-icon">◷</span>
-            Activity
+            <ClockCounterClockwise size={20} weight="regular" />
+            <span>Activity</span>
           </a>
         </nav>
+
         <div className="sidebar-bottom">
-          <div className="synthetic-tag"><span /> Synthetic data only</div>
+          <div className="local-data-note">
+            <ShieldCheck size={18} weight="regular" />
+            <span>Demo data stays in this browser</span>
+          </div>
           <div className="profile">
-            <div className="avatar">AM</div>
-            <div><strong>Alex Morgan</strong><small>Support analyst</small></div>
-            <span className="profile-more">···</span>
+            <div className="avatar" aria-hidden="true">AM</div>
+            <div className="profile-copy">
+              <strong>Alex Morgan</strong>
+              <small>Support analyst</small>
+            </div>
+            <span className="profile-status" aria-label="Demo profile" />
           </div>
         </div>
       </aside>
 
-      <main className="main-content" id="payments">
+      <main className="main-content" id="main-content">
         <header className="topbar">
-          <div className="breadcrumb">Workspace <span>/</span> Payments</div>
-          <div className="topbar-right">
-            <span className="demo-badge"><span /> DEMO ENVIRONMENT</span>
-            <button className="icon-button" aria-label="Notifications">♧</button>
-            <div className="top-avatar">AM</div>
+          <div className="workspace-path">
+            <span>Support workspace</span>
+            <CaretRight size={14} />
+            <strong>Payments</strong>
+          </div>
+          <div className="environment-tag">
+            <span className="environment-dot" />
+            Synthetic workspace
           </div>
         </header>
 
         <div className="page-content">
           <section className="page-heading">
-            <div>
-              <p className="eyebrow">PAYMENT OPERATIONS</p>
-              <h1>Payment investigations</h1>
-              <p className="page-subtitle">A clearer path from question to verified answer.</p>
+            <div className="page-heading-copy">
+              <p className="eyebrow">Daily review</p>
+              <h1 className="heading-1">Payment investigations</h1>
+              <p className="page-subtitle body-1">
+                Review failed attempts and prepare a clear report without
+                hunting through filters.
+              </p>
             </div>
-            <button className="button button-secondary" onClick={() => {
-              setFilters({ date: today, status: 'Failed', groupBy: 'reason' })
-              setPendingPlan(null)
-              setReportReady(false)
-              setMessage('')
-            }}>
-              <span className="button-plus">+</span> Reset workspace
-            </button>
+            <div className="heading-actions">
+              <span className="review-date">
+                <CalendarBlank size={18} />
+                {formatDate(today)}
+              </span>
+              <button
+                className="button button-secondary"
+                onClick={resetWorkspace}
+                type="button"
+              >
+                <ArrowCounterClockwise size={18} />
+                Reset filters
+              </button>
+            </div>
           </section>
 
-          <div className="metric-grid" aria-label="Payment overview">
-            <MetricCard label="Failed today" value={String(todayFailures).padStart(2, '0')} note="Needs review" tone="orange" icon="!" />
-            <MetricCard label="Success rate" value={`${successRate}%`} note="Across demo data" tone="green" icon="↗" />
-            <MetricCard label="Payment attempts" value={String(demoPayments.length).padStart(2, '0')} note="Synthetic records" tone="blue" icon="▦" />
-          </div>
+          <section className="summary-strip" aria-label="Payment summary">
+            <div className="summary-lead">
+              <span className="summary-marker"><WarningCircle size={20} weight="fill" /></span>
+              <div>
+                <strong>{todayFailures} failed today</strong>
+                <span>Need a closer look</span>
+              </div>
+            </div>
+            <div className="summary-stat">
+              <span>Payment attempts</span>
+              <strong>{demoPayments.length}</strong>
+              <small>Across the demo dataset</small>
+            </div>
+            <div className="summary-stat">
+              <span>Successful</span>
+              <strong>{successRate}%</strong>
+              <small>Across the demo dataset</small>
+            </div>
+            <p className="summary-disclaimer">Illustrative data only</p>
+          </section>
 
           <section className="workbench">
-            <div className="workspace-panel">
+            <div className="workspace-panel" id="payments">
               <div className="section-heading">
                 <div>
-                  <div className="heading-with-icon"><span className="section-icon">▤</span><h2>Payment attempts</h2></div>
-                  <p>Review and investigate transactions across your workspace.</p>
+                  <div className="table-title-row">
+                    <h2 className="heading-3">Failed payments</h2>
+                    <span className="result-count">{visiblePayments.length}</span>
+                  </div>
+                  <p>Filter and inspect the attempts in this queue.</p>
                 </div>
-                <button className="button button-primary" onClick={() => {
-                  setPrompt(initialPrompt)
-                  setMessage('Example request loaded. Submit it to build a plan.')
-                  setMessageKind('info')
-                }}>
-                  <span className="button-plus">+</span> New investigation
+                <button
+                  className="button button-text"
+                  onClick={() => {
+                    setPrompt(initialPrompt)
+                    setMessage('Example request added. Build a plan to review it.')
+                    setMessageKind('info')
+                    document.getElementById('intent-input')?.focus()
+                  }}
+                  type="button"
+                >
+                  <MagnifyingGlass size={18} />
+                  Start an investigation
                 </button>
               </div>
 
               <div className="filter-toolbar">
                 <label className="filter-field">
                   <span>Date</span>
-                  <input
-                    aria-label="Filter by date"
-                    type="date"
-                    value={filters.date === 'all' ? '' : filters.date}
-                    onChange={(event) => updateManualFilter('date', event.target.value || 'all')}
-                  />
+                  <span className="input-shell">
+                    <CalendarBlank size={16} />
+                    <input
+                      aria-label="Filter by date"
+                      type="date"
+                      value={filters.date === 'all' ? '' : filters.date}
+                      onChange={(event) =>
+                        updateManualFilter('date', event.target.value || 'all')
+                      }
+                    />
+                  </span>
                 </label>
                 <label className="filter-field">
                   <span>Status</span>
-                  <select
-                    aria-label="Filter by status"
-                    value={filters.status}
-                    onChange={(event) => updateManualFilter('status', event.target.value as PaymentStatus | 'All')}
-                  >
-                    <option>All</option>
-                    <option>Failed</option>
-                    <option>Succeeded</option>
-                    <option>Pending</option>
-                  </select>
+                  <span className="input-shell">
+                    <FunnelSimple size={16} />
+                    <select
+                      aria-label="Filter by status"
+                      value={filters.status}
+                      onChange={(event) =>
+                        updateManualFilter(
+                          'status',
+                          event.target.value as PaymentStatus | 'All',
+                        )
+                      }
+                    >
+                      <option>All</option>
+                      <option>Failed</option>
+                      <option>Succeeded</option>
+                      <option>Pending</option>
+                    </select>
+                  </span>
                 </label>
-                <label className="filter-field group-field">
-                  <span>Group by</span>
-                  <select
-                    aria-label="Group by"
-                    value={filters.groupBy}
-                    onChange={(event) => updateManualFilter('groupBy', event.target.value as GroupField)}
-                  >
-                    <option value="reason">Failure reason</option>
-                    <option value="status">Status</option>
-                  </select>
+                <label className="filter-field">
+                  <span>Group results by</span>
+                  <span className="input-shell">
+                    <SquaresFour size={16} />
+                    <select
+                      aria-label="Group by"
+                      value={filters.groupBy}
+                      onChange={(event) =>
+                        updateManualFilter(
+                          'groupBy',
+                          event.target.value as GroupField,
+                        )
+                      }
+                    >
+                      <option value="reason">Failure reason</option>
+                      <option value="status">Status</option>
+                    </select>
+                  </span>
                 </label>
-                <span className="interaction-counter">{manualInteractions} manual adjustments</span>
+                <span className="interaction-counter">
+                  {manualInteractions} manual changes
+                </span>
               </div>
 
-              {groups.length > 0 && (
-                <div className="group-summary" aria-label="Payment groups">
-                  {groups.map((group) => (
-                    <div className="group-chip" key={group.label}>
-                      <span>{group.label}</span><strong>{group.count}</strong>
-                    </div>
-                  ))}
+              <div className="group-summary" aria-label="Results grouped by reason">
+                <div className="group-summary-heading">
+                  <span>Results by {filters.groupBy === 'reason' ? 'failure reason' : 'status'}</span>
+                  <span>{visiblePayments.length} records</span>
                 </div>
-              )}
+                {groups.length > 0 ? (
+                  <div className="group-list">
+                    {groups.map((group) => (
+                      <div className="group-row" key={group.label}>
+                        <span className="group-indicator" />
+                        <span>{group.label}</span>
+                        <strong>{group.count}</strong>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="group-empty">No results to group for these filters.</p>
+                )}
+              </div>
 
               <div className="table-wrap">
                 <table>
+                  <caption className="sr-only">Filtered synthetic payment attempts</caption>
                   <thead>
                     <tr>
-                      <th>PAYMENT</th>
-                      <th>CUSTOMER</th>
-                      <th>DATE &amp; TIME</th>
-                      <th>STATUS</th>
-                      <th>FAILURE REASON</th>
-                      <th className="amount-cell">AMOUNT</th>
+                      <th scope="col">Payment</th>
+                      <th scope="col">Customer</th>
+                      <th scope="col">Date and time</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Failure reason</th>
+                      <th className="amount-cell" scope="col">Amount</th>
                     </tr>
                   </thead>
                   <tbody>
                     {visiblePayments.map((payment) => (
                       <tr key={payment.id}>
                         <td><span className="payment-id">{payment.id}</span></td>
-                        <td><span className="customer-cell"><span className="customer-avatar">{payment.customer.split(' ').map((part) => part[0]).join('')}</span>{payment.customer}</span></td>
-                        <td><span className="date-cell">{payment.createdAt.slice(0, 10)}<small>{formatTime(payment.createdAt)}</small></span></td>
+                        <td>
+                          <span className="customer-cell">
+                            <span className="customer-avatar" aria-hidden="true">
+                              {payment.customer.split(' ').map((part) => part[0]).join('')}
+                            </span>
+                            {payment.customer}
+                          </span>
+                        </td>
+                        <td>
+                          <span className="date-cell">
+                            {formatDate(payment.createdAt.slice(0, 10))}
+                            <small>{formatTime(payment.createdAt)}</small>
+                          </span>
+                        </td>
                         <td><StatusBadge status={payment.status} /></td>
-                        <td><span className={payment.reason ? 'reason-cell' : 'muted-cell'}>{payment.reason ?? '—'}</span></td>
+                        <td className={payment.reason ? '' : 'muted-cell'}>
+                          {payment.reason ?? 'Not applicable'}
+                        </td>
                         <td className="amount-cell">{formatCurrency(payment.amount)}</td>
                       </tr>
                     ))}
                     {visiblePayments.length === 0 && (
-                      <tr><td className="empty-row" colSpan={6}>No payments match these filters.</td></tr>
+                      <tr>
+                        <td className="empty-row" colSpan={6}>
+                          No payments match these filters. Choose a different date or status.
+                        </td>
+                      </tr>
                     )}
                   </tbody>
                 </table>
               </div>
 
               <div className="table-footer">
-                <span>Showing <strong>{visiblePayments.length}</strong> of {demoPayments.length} synthetic attempts</span>
-                <span className="data-note"><span /> Local demo data</span>
+                <span>
+                  Showing <strong>{visiblePayments.length}</strong> of {demoPayments.length} synthetic attempts
+                </span>
+                <span className="data-note"><span /> No live payment data</span>
               </div>
             </div>
 
             <aside className="intent-panel" aria-label="IntentDesk workflow">
               <div className="intent-panel-head">
-                <div className="intent-title">
-                  <span className="sparkle-mark">✳</span>
-                  <div><h2>IntentDesk</h2><p>Tell us what you need to do</p></div>
+                <span className="intent-mark"><SquaresFour size={20} weight="fill" /></span>
+                <div>
+                  <h2 className="heading-3">Describe the work</h2>
+                  <p>Build a plan before changing the workspace.</p>
                 </div>
-                <span className="beta-badge">BETA</span>
               </div>
 
-              <div className="intent-intro">
-                <div className="assistant-avatar">✳</div>
-                <p>Hi Alex. Describe your payment investigation and I’ll turn it into steps you can review.</p>
-              </div>
+              <ol className="workflow-progress" aria-label="Workflow stages">
+                <li className={pendingPlan || reportReady ? 'complete' : 'current'}>
+                  <span>{pendingPlan || reportReady ? <Check size={14} /> : '1'}</span>
+                  Describe
+                </li>
+                <li className={reportReady ? 'complete' : pendingPlan ? 'current' : ''}>
+                  <span>{reportReady ? <Check size={14} /> : '2'}</span>
+                  Review
+                </li>
+                <li className={reportReady ? 'complete' : ''}>
+                  <span>{reportReady ? <Check size={14} /> : '3'}</span>
+                  Run
+                </li>
+              </ol>
 
               <form className="intent-form" onSubmit={handleSubmit}>
-                <label htmlFor="intent-input">YOUR REQUEST</label>
+                <label htmlFor="intent-input">What do you need to find?</label>
                 <textarea
                   id="intent-input"
                   value={prompt}
                   onChange={(event) => setPrompt(event.target.value)}
-                  placeholder="e.g. Show today's failed payments, grouped by reason..."
+                  placeholder="Show today's failed payments, grouped by reason..."
                   rows={4}
                 />
-                <div className="prompt-suggestion">
-                  <button type="button" onClick={() => setPrompt(initialPrompt)}>Use example request</button>
-                  <span>Read-only actions</span>
-                </div>
+                <button
+                  className="example-request"
+                  onClick={() => setPrompt(initialPrompt)}
+                  type="button"
+                >
+                  Use the example request
+                </button>
                 <button className="button button-primary run-button" type="submit">
-                  Build workflow <span aria-hidden="true">→</span>
+                  Build review plan
+                  <ArrowRight size={18} />
                 </button>
               </form>
 
               {message && (
                 <div className={`feedback-message ${messageKind}`} role="status">
-                  <span>{messageKind === 'error' ? '!' : 'i'}</span>
+                  {messageKind === 'error'
+                    ? <WarningCircle size={18} weight="fill" />
+                    : <Check size={18} weight="bold" />}
                   <p>{message}</p>
                 </div>
               )}
 
               {pendingPlan && (
                 <div className="plan-card">
-                  <div className="plan-heading"><strong>Proposed workflow</strong><span>REVIEW</span></div>
+                  <div className="plan-heading">
+                    <strong>Review these steps</strong>
+                    <span>{pendingPlan.actions.length} actions</span>
+                  </div>
                   <ol>
                     {pendingPlan.actions.map((action, index) => (
                       <li key={`${action.type}-${index}`}>
-                        <span className="step-number">{String(index + 1).padStart(2, '0')}</span>
+                        <span className="step-number">{index + 1}</span>
                         <span>{describeAction(action)}</span>
-                        <span className="step-check">✓</span>
+                        <Check className="step-check" size={16} weight="bold" />
                       </li>
                     ))}
                   </ol>
                   <div className="plan-actions">
-                    <button className="button button-quiet" onClick={cancelPlan}>Cancel</button>
-                    <button className="button button-primary" onClick={handleRunPlan}>Run workflow</button>
+                    <button className="button button-quiet" onClick={cancelPlan} type="button">
+                      <X size={17} />
+                      Cancel
+                    </button>
+                    <button className="button button-confirm" onClick={handleRunPlan} type="button">
+                      Run these steps
+                      <ArrowRight size={17} />
+                    </button>
                   </div>
                 </div>
               )}
 
               {reportReady && (
                 <div className="report-card" id="reports">
-                  <div className="report-heading"><span className="report-icon">▤</span><div><strong>Report preview ready</strong><small>{visiblePayments.length} matching records</small></div></div>
-                  <p>Export a JSON snapshot of the verified synthetic results.</p>
-                  <button className="button button-secondary export-button" onClick={confirmExport}>Confirm &amp; export report</button>
+                  <div className="report-heading">
+                    <FileArrowDown size={20} />
+                    <div>
+                      <strong>Report preview ready</strong>
+                      <small>{visiblePayments.length} matching records</small>
+                    </div>
+                  </div>
+                  <p>Export a JSON snapshot of these verified synthetic results.</p>
+                  <button className="button button-export" onClick={confirmExport} type="button">
+                    Confirm and export
+                    <ArrowRight size={17} />
+                  </button>
                 </div>
               )}
 
               <div className="safety-note">
-                <span className="lock-icon">◇</span>
-                <p><strong>You stay in control.</strong> Review every step. Financial changes are blocked.</p>
+                <ShieldCheck size={18} />
+                <p>Financial changes are blocked. You approve each report export.</p>
               </div>
             </aside>
           </section>
 
           <section className="audit-panel" id="activity">
             <div className="audit-heading">
-              <div><div className="heading-with-icon"><span className="section-icon audit-icon">◷</span><h2>Workflow activity</h2></div><p>Actions taken during this session.</p></div>
-              <span className="audit-count">{auditEvents.length} EVENTS</span>
+              <div className="audit-title">
+                <ClockCounterClockwise size={20} />
+                <h2 className="heading-3">Workflow history</h2>
+              </div>
+              <span className="audit-count">{auditEvents.length} events</span>
             </div>
+            <p className="audit-description">
+              Every planned action and its outcome appears here.
+            </p>
             {auditEvents.length === 0 ? (
-              <div className="audit-empty">Your workflow steps and outcomes will appear here after you run a request.</div>
+              <div className="audit-empty">
+                <span className="audit-empty-icon"><ClockCounterClockwise size={20} /></span>
+                <div>
+                  <strong>No workflow activity yet</strong>
+                  <p>Build a review plan to see its steps recorded here.</p>
+                </div>
+              </div>
             ) : (
               <ol className="audit-list">
                 {auditEvents.map((event) => (
                   <li key={event.id}>
-                    <span className={`audit-status ${event.outcome}`}>{event.outcome === 'success' ? '✓' : '!'}</span>
-                    <div className="audit-copy"><strong>{event.label}</strong><small>{event.detail}</small></div>
+                    <span className={`audit-status ${event.outcome}`}>
+                      {event.outcome === 'success' ? <Check size={16} weight="bold" /> : <WarningCircle size={16} />}
+                    </span>
+                    <div className="audit-copy">
+                      <strong>{event.label}</strong>
+                      <small>{event.detail}</small>
+                    </div>
                     <time>{formatTime(event.createdAt)}</time>
                   </li>
                 ))}
@@ -429,8 +614,8 @@ function App() {
           </section>
 
           <footer className="page-footer">
-            <span>IntentDesk <span className="footer-dot">·</span> WD-05 WebIntentOS prototype</span>
-            <span><span className="data-note"><span /> Synthetic data only</span><span className="footer-divider">|</span> No payment provider connected</span>
+            <span>IntentDesk uses synthetic records for this demonstration.</span>
+            <span><ShieldCheck size={16} /> No payment provider is connected.</span>
           </footer>
         </div>
       </main>
@@ -438,36 +623,14 @@ function App() {
   )
 }
 
-function MetricCard({
-  label,
-  value,
-  note,
-  tone,
-  icon,
-}: {
-  label: string
-  value: string
-  note: string
-  tone: 'orange' | 'green' | 'blue'
-  icon: string
-}) {
-  return (
-    <article className="metric-card">
-      <div className="metric-top"><span>{label}</span><span className={`metric-icon ${tone}`}>{icon}</span></div>
-      <div className="metric-value">{value}</div>
-      <div className="metric-note">{note}</div>
-    </article>
-  )
-}
-
 function StatusBadge({ status }: { status: PaymentStatus }) {
-  return <span className={`status-badge ${status.toLowerCase()}`}><span />{status}</span>
+  return <span className={`status-badge ${status.toLowerCase()}`}>{status}</span>
 }
 
 function describeAction(action: WorkflowPlan['actions'][number]): string {
   switch (action.type) {
     case 'set-date':
-      return `Use date ${action.value}`
+      return `Use date ${formatDate(action.value)}`
     case 'set-status':
       return `Filter ${action.value.toLowerCase()} payments`
     case 'group-by':
