@@ -22,13 +22,15 @@ The user enters a request in natural language. IntentDesk converts a small suppo
 
 ### What the prototype does
 
-1. Recognizes the supported task and its parameters.
-2. Builds a readable plan: set date range, filter failed status, group by reason, prepare report preview.
-3. Allows the analyst to review or cancel the plan.
-4. Applies filters and grouping to synthetic payment records.
-5. Verifies that the result matches the requested status/date constraints.
-6. Presents a report preview; export requires explicit confirmation.
-7. Adds each action and outcome to a timestamped audit history.
+1. Explains the product and its safety limits on a public landing page.
+2. Opens a demo workspace through a screen that does not request credentials or create an account.
+3. Recognizes the supported task and its parameters.
+4. Builds a readable plan: set date range, filter failed status, group by reason, prepare report preview.
+5. Allows the analyst to review or cancel the plan.
+6. Applies filters and grouping to synthetic payment records.
+7. Verifies that the result matches the requested status/date constraints.
+8. Presents a report preview; export requires explicit confirmation.
+9. Adds each action and outcome to a timestamped audit history.
 
 ## User value
 
@@ -49,7 +51,7 @@ The user enters a request in natural language. IntentDesk converts a small suppo
 
 - Real payment processing, refunds, or external provider integrations.
 - Universal natural-language understanding or arbitrary agent behavior.
-- Authentication, multi-tenant production deployment, or real customer records.
+- Real authentication, multi-tenant production deployment, or real customer records. Demo access is a front-end sample flow only.
 - Automatically executing irreversible or financial actions.
 - Claiming production-grade security, compliance, or AI accuracy.
 

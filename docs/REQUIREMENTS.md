@@ -56,10 +56,23 @@ The user can reach the same filtered/grouped result using visible controls.
 
 **Acceptance:** Manual and intent-driven paths use the same filtering and grouping logic so the demo comparison is fair.
 
+### FR-10 — Public entry and demo access
+
+The user can learn about IntentDesk on a public landing page and enter the workspace through a clearly labelled demo access screen.
+
+**Acceptance:** The access screen opens the sample workspace without collecting credentials or claiming to authenticate a real account.
+
+### FR-11 — Theme and navigation preferences
+
+The user can switch between light and dark themes and collapse the desktop workspace sidebar.
+
+**Acceptance:** Theme changes animate, remain consistent while navigating between app views, and respect reduced-motion preferences. The collapsed sidebar keeps its links accessible by name.
+
 ## Non-functional requirements
 
 - TypeScript strict mode enabled.
 - Responsive layout suitable for desktop presentation and narrower screens.
+- Support light and dark color themes with reduced-motion accommodations.
 - Core demo works without network access after dependencies are installed.
 - Synthetic data only; no secrets or real customer/payment data in source or logs.
 - Clear empty, loading, success, denied, and error states.
