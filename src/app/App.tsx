@@ -51,6 +51,10 @@ function App() {
     )
   }, [route, theme])
 
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [route])
+
   function toggleTheme() {
     setTheme((current) => current === 'light' ? 'dark' : 'light')
   }

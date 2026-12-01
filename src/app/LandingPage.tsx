@@ -31,8 +31,9 @@ function LandingPage({ theme, onThemeToggle }: LandingPageProps) {
           <a href="#safety">Safety</a>
           <a className="marketing-signin" href="#sign-in">Demo access</a>
           <ThemeToggle theme={theme} onToggle={onThemeToggle} />
-          <a className="button button-primary marketing-cta" href="#sign-in">
-            Open the demo
+          <a className="button button-primary marketing-cta" href="#sign-in" aria-label="Open the demo">
+            <span className="marketing-cta-label-full">Open the demo</span>
+            <span className="marketing-cta-label-compact" aria-hidden="true">Demo</span>
             <ArrowRight size={17} />
           </a>
         </nav>

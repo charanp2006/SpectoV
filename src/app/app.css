@@ -1,5 +1,5 @@
 :root {
-  font-family: Manrope, sans-serif;
+  font-family: 'EB Garamond Variable', 'EB Garamond', Georgia, serif;
   color: #1e2a26;
   background: #f0f2ed;
   font-synthesis: none;
@@ -55,8 +55,8 @@
 }
 
 * { box-sizing: border-box; }
-html { min-width: 360px; scroll-behavior: smooth; }
-body { min-width: 360px; min-height: 100vh; margin: 0; font-size: 16px; line-height: 24px; }
+html { scroll-behavior: smooth; }
+body { min-height: 100vh; margin: 0; font-size: 16px; line-height: 24px; }
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
 a { color: inherit; text-decoration: none; }
@@ -391,6 +391,7 @@ tbody tr:hover { background: var(--table-hover); }
 .marketing-nav > a:not(.button) { color: var(--muted); font-size: 14px; font-weight: 600; transition: color 180ms ease; }
 .marketing-nav > a:not(.button):hover { color: var(--forest); }
 .marketing-cta { min-height: 42px; padding: 8px 14px; }
+.marketing-cta-label-compact { display: none; }
 .landing-main { max-width: 1440px; margin: 0 auto; padding: 0 48px; }
 .landing-hero {
   display: grid;
@@ -555,7 +556,6 @@ tbody tr:hover { background: var(--table-hover); }
   .marketing-nav > a:not(.button) { display: none; }
 }
 @media (max-width: 700px) {
-  html, body { min-width: 360px; }
   .sidebar { padding: 12px 16px; }
   .brand-mark { width: 36px; height: 36px; }
   .brand-copy strong { font-size: 16px; line-height: 24px; }
@@ -646,6 +646,13 @@ tbody tr:hover { background: var(--table-hover); }
   .access-footer { margin-top: 25px; }
 }
 @media (max-width: 400px) {
+  .marketing-header { gap: 8px; padding-right: 12px; padding-left: 12px; }
+  .marketing-brand { gap: 8px; }
+  .marketing-brand .brand-copy small { display: none; }
+  .marketing-nav { flex: none; gap: 6px; }
+  .marketing-cta { min-height: 38px; gap: 5px; padding: 8px; font-size: 11px; }
+  .marketing-cta-label-full { display: none; }
+  .marketing-cta-label-compact { display: inline; }
   .page-content { padding-right: 12px; padding-left: 12px; }
   .topbar { padding-right: 12px; padding-left: 12px; }
   .summary-strip { padding: 12px; }
