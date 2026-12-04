@@ -1,8 +1,12 @@
-import type { WorkflowAction } from '../../types/domain'
+import type { DateRange, WorkflowAction } from '../../types/domain'
+import { isValidDateRange } from '../payments/dateRange'
 
 export type PlanValidation =
   | { allowed: true; actions: WorkflowAction[] }
   | { allowed: false; message: string }
+
+const allowedStatuses = new Set(['Failed', 'Succeeded', 'Pending', 'All'])
+const requiredTypes = new Set(['set-date', 'set-status', 'group-by'])
 
 export function validatePlan(plan: unknown): PlanValidation {
   if (!isRecord(plan) || !Array.isArray(plan.actions)) {
@@ -18,22 +22,24 @@ export function validatePlan(plan: unknown): PlanValidation {
   }
 
   const actionTypes = new Set(actions.map((action) => action.type))
-  const required: WorkflowAction['type'][] = ['set-date', 'set-status', 'group-by']
-
   if (
-    actions.length > 4 ||
+    actions.length < 3 ||
+    actions.length > 5 ||
     actionTypes.size !== actions.length ||
-    required.some((type) => !actionTypes.has(type))
+    [...requiredTypes].some((type) => !actionTypes.has(type as WorkflowAction['type']))
   ) {
     return {
       allowed: false,
-      message: 'The plan is incomplete or contains too many actions.',
+      message: 'The plan is incomplete, duplicated, or contains too many actions.',
     }
   }
 
   for (const action of actions) {
-    if (action.type === 'set-date' && !isValidDate(action.value)) {
-      return { allowed: false, message: 'The requested date is invalid.' }
+    if (action.type === 'set-date' && !isDateRange(action.value)) {
+      return { allowed: false, message: 'The requested date range is invalid.' }
+    }
+    if (action.type === 'set-status' && !allowedStatuses.has(action.value)) {
+      return { allowed: false, message: 'That payment status is not allowed.' }
     }
     if (
       action.type === 'group-by' &&
@@ -43,10 +49,10 @@ export function validatePlan(plan: unknown): PlanValidation {
       return { allowed: false, message: 'That grouping field is not allowed.' }
     }
     if (
-      action.type === 'set-status' &&
-      action.value !== 'Failed'
+      action.type === 'set-search' &&
+      (action.value.trim().length === 0 || action.value.trim().length > 80)
     ) {
-      return { allowed: false, message: 'Only failed-payment investigations are allowed.' }
+      return { allowed: false, message: 'The search term must be between 1 and 80 characters.' }
     }
   }
 
@@ -57,29 +63,55 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function isWorkflowAction(value: unknown): value is WorkflowAction {
-  if (!isRecord(value) || typeof value.type !== 'string') return false
+function hasOnlyKeys(value: Record<string, unknown>, keys: string[]): boolean {
+  const actual = Object.keys(value).sort()
+  const expected = [...keys].sort()
+  return actual.length === expected.length && actual.every((key, index) => key === expected[index])
+}
 
-  switch (value.type) {
-    case 'set-date':
-      return typeof value.value === 'string'
-    case 'set-status':
-      return value.value === 'Failed'
-    case 'group-by':
-      return value.value === 'reason' || value.value === 'status'
-    case 'prepare-report':
-      return !('value' in value)
+function isDateRange(value: unknown): value is DateRange {
+  if (!isRecord(value) || typeof value.kind !== 'string') return false
+
+  switch (value.kind) {
+    case 'day':
+      return hasOnlyKeys(value, ['kind', 'value']) && typeof value.value === 'string'
+    case 'last':
+      return hasOnlyKeys(value, ['kind', 'days']) && typeof value.days === 'number'
+    case 'range':
+      return (
+        hasOnlyKeys(value, ['kind', 'from', 'to']) &&
+        typeof value.from === 'string' &&
+        typeof value.to === 'string'
+      )
+    case 'all':
+      return hasOnlyKeys(value, ['kind'])
     default:
       return false
   }
 }
 
-function isValidDate(value: string): boolean {
-  const parsed = new Date(`${value}T00:00:00`)
-  return (
-    !Number.isNaN(parsed.getTime()) &&
-    parsed.getFullYear() === Number(value.slice(0, 4)) &&
-    parsed.getMonth() + 1 === Number(value.slice(5, 7)) &&
-    parsed.getDate() === Number(value.slice(8, 10))
-  )
+function isWorkflowAction(value: unknown): value is WorkflowAction {
+  if (!isRecord(value) || typeof value.type !== 'string') return false
+
+  switch (value.type) {
+    case 'set-date':
+      return hasOnlyKeys(value, ['type', 'value']) && isDateRange(value.value) && isValidDateRange(value.value)
+    case 'set-status':
+      return (
+        hasOnlyKeys(value, ['type', 'value']) &&
+        typeof value.value === 'string' &&
+        allowedStatuses.has(value.value)
+      )
+    case 'group-by':
+      return (
+        hasOnlyKeys(value, ['type', 'value']) &&
+        (value.value === 'reason' || value.value === 'status')
+      )
+    case 'set-search':
+      return hasOnlyKeys(value, ['type', 'value']) && typeof value.value === 'string'
+    case 'prepare-report':
+      return hasOnlyKeys(value, ['type'])
+    default:
+      return false
+  }
 }

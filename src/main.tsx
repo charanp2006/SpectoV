@@ -1,6 +1,10 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/eb-garamond'
+import '@fontsource-variable/instrument-sans'
+import '@fontsource/ibm-plex-mono/400.css'
+import '@fontsource/ibm-plex-mono/500.css'
+import 'lenis/dist/lenis.css'
 import App from './app/App'
 import './app/app.css'
 

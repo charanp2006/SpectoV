@@ -1,5 +1,7 @@
 # Product Brief — IntentDesk
 
+Status: implemented local prototype; deployment and demo video pending.
+
 ## One-line pitch
 
 IntentDesk lets a support analyst investigate failed payments by describing the goal, then safely turns that goal into visible, verifiable actions in the payment workspace.
@@ -16,6 +18,22 @@ An operations or customer-support analyst reviewing a queue of payment attempts 
 
 The user enters a request in natural language. IntentDesk converts a small supported subset into a typed action plan, checks each action against an allow-list and permissions, shows the plan, executes it through the application's ordinary state changes, verifies the result, and records what happened.
 
+```mermaid
+flowchart LR
+    A[Landing page] --> B[Demo access]
+    B --> C[Describe the investigation]
+    C --> D[Review the typed plan]
+    D --> E{Allowed?}
+    E -->|yes| F[Execute against workspace]
+    E -->|no| G[Explain the read-only boundary]
+    F --> H[Verify the result]
+    H --> I[Prepare report]
+    I --> J[Export on confirmation]
+    G --> K[Audit the denial]
+    F --> K
+    J --> K
+```
+
 ### Example request
 
 > Show today's failed payments, group them by reason, and prepare a report.
@@ -24,13 +42,14 @@ The user enters a request in natural language. IntentDesk converts a small suppo
 
 1. Explains the product and its safety limits on a public landing page.
 2. Opens a demo workspace through a screen that does not request credentials or create an account.
-3. Recognizes the supported task and its parameters.
-4. Builds a readable plan: set date range, filter failed status, group by reason, prepare report preview.
+3. Recognizes the supported task and its parameters, plus searches and supported date variants.
+4. Builds a readable typed plan: set date range, filter failed status, group by reason, prepare report.
 5. Allows the analyst to review or cancel the plan.
-6. Applies filters and grouping to synthetic payment records.
-7. Verifies that the result matches the requested status/date constraints.
-8. Presents a report preview; export requires explicit confirmation.
-9. Adds each action and outcome to a timestamped audit history.
+6. Applies filters and grouping to 34 synthetic payment records.
+7. Recomputes the result independently and checks for false positives, omissions, count completeness, reconciled groups, and read-only integrity.
+8. Presents a report preview; JSON/CSV export requires explicit confirmation.
+9. Adds each action and outcome to a timestamped audit history, including denials and cancellations.
+10. Denies refunds, captures, deletes, retries, and other mutations rather than pretending to execute them.
 
 ## User value
 
@@ -61,9 +80,12 @@ The user enters a request in natural language. IntentDesk converts a small suppo
 
 1. “Show today's failed payments, group them by reason, and prepare a report.”
 2. “Show failed payments from [date] and group them by [reason/status].”
-3. A deliberately unsupported or ambiguous request that prompts clarification rather than guessing.
+3. “Find PAY-8041” or “Find the payment for Aisha.”
+4. “Show pending payments from all dates” and similar status/date variants.
+5. A deliberately unsupported or ambiguous request that prompts clarification rather than guessing.
+6. A refund/delete/capture/retry request that is denied and audited.
 
-The parser should reject unsupported date ranges, grouping fields, and action types with a helpful message.
+The parser rejects unsupported date ranges, grouping fields, empty searches, and action types with a helpful message.
 
 ### Allowed actions
 
@@ -82,6 +104,7 @@ The parser should reject unsupported date ranges, grouping fields, and action ty
 
 - The core intent succeeds end-to-end on bundled synthetic data.
 - For the scripted demo request, the workflow returns only records matching the selected date and failed status.
+- Independent verification confirms no false positives, no omissions, complete counts, reconciled groups, and unchanged records.
 - Every executed step appears in the audit history with outcome and useful details.
 - Unsupported or denied actions do not mutate application state.
 - The intent path takes fewer user interactions than the manual path in the demo; record actual counts rather than inventing a percentage.

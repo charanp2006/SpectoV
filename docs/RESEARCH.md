@@ -6,7 +6,7 @@ Scope: competitor and user-value landscape for the WD-05 “WebIntentOS / intent
 
 - Does the same idea already exist? **Parts of it do, and mature products cover most of the value proposition.** No product found is an exact clone of this specific combination (natural-language goal → typed plan → plan review → deterministic execution against the *same app's* filters → verification → audit trail, on synthetic payment data). However, Stripe's own AI surfaces already do natural-language payment investigation with sourced data and confirmation, and enterprise platforms already ship plan approval, allow-listing, traces, and audit logs.
 - How unique is it? **Unique as a teaching/demo artifact; not unique as technology or product category.** The differentiator is the explicit, inspectable safety loop and the fact that the app's real UI state changes, not the parser or the workflow concept.
-- How useful is it? **Useful as a demo and as a design pattern; limited as a product.** The underlying user need (fewer navigation steps, explainable automation) is well supported by adoption data. This specific prototype is deliberately not useful for real payment operations: 12 synthetic records, a very small grammar, no provider integration, no persistence, and no real auth.
+- How useful is it? **Useful as a demo and as a design pattern; limited as a product.** The underlying user need (fewer navigation steps, explainable automation) is well supported by adoption data. This specific prototype is deliberately not useful for real payment operations: 34 synthetic records, a small supported grammar, no provider integration, and no real auth. It does persist the audit trail and workspace state locally, but not on a server.
 - Do users like and appreciate it? **Unknown for IntentDesk; no user testing exists.** Comparable governed-AI and natural-language-analytics products score well (roughly 4.4–4.7/5 on G2) and show real adoption, which suggests the *pattern* is appreciated, but that cannot be transferred to this prototype without testing.
 
 ## 2. Competitor landscape
@@ -35,12 +35,12 @@ Sources for this table: Stripe documentation and blog posts listed in section 6;
 - **Plan as a first-class user object.** The user sees an ordered, typed list of actions and can cancel before anything changes. Many assistants summarise intent but do not expose an executable contract.
 - **Deterministic, offline core.** No LLM, backend, network call, or credential is needed. The demo cannot produce a novel unsafe action because the action union is closed (`src/types/domain.ts:28–32`, `src/features/intent/validatePlan.ts:60–75`).
 - **Same path for manual and intent workflows.** Both call `filterPayments`/`countByField` (`src/features/payments/filterPayments.ts:3–34`), so the comparison between manual and intent-driven work is fair.
-- **Confirmation-gated export with a visible audit trail.** A second explicit click is required before any file is produced (`src/app/Workspace.tsx:175–203`).
+- **Confirmation-gated export with a visible audit trail.** A second explicit click is required before any file is produced (`src/app/workspace/IntentPanel.tsx`, `src/app/storage.ts`). Audit events survive a reload, are validated on read, and are capped at 60.
 - **Honest framing.** Landing, access, and workspace screens repeatedly state that data is synthetic and no payment provider is connected.
 
 ### Caveats that weaken the claim
 
-- The “verify postconditions” step is currently tautological: results are pre-filtered by the same function whose output is then checked (`src/features/intent/executePlan.ts:62–80`). This is the single most important gap because verification is part of the pitch.
+- Verification is stronger than the original plan but not fully independent: the selected set and the expected set are both produced with `matchesPayment`, so the predicate itself is not proven by the check. The count, duplicate, group-reconciliation, and read-only-integrity checks add independent structure, and tests cover a tampered selection. A production system would verify against a separate query or source-of-truth snapshot.
 - The access screen is a hash link, not authentication; this is disclosed but must not be presented as a security control.
 - There is no server-side permission enforcement, persistence, real data source, or multi-user story.
 
@@ -64,24 +64,33 @@ Sources for this table: Stripe documentation and blog posts listed in section 6;
 
 - **Likely appreciated in a demo/judging context:** the flow is legible, the safety story is explicit, and the UI shows the plan and its effects. Reviewers/evaluators are likely to value the transparency.
 - **Not yet validated with actual support analysts.** No interviews, usability sessions, task-completion measurements, or satisfaction scores exist. The project's own success measures call for recording real interaction counts rather than inventing percentages (`docs/PRODUCT_BRIEF.md:81–88`).
-- **Practical usefulness today is low** outside the demo: a single fixed grammar, one date at a time, 12 records, no real auth, no persistence, and no provider. The value is in proving a workflow pattern, not in replacing an analyst.
+- **Practical usefulness today is low** outside the demo: a small supported grammar, 34 records, client-side state, no real auth, and no provider. The value is in proving a workflow pattern, not in replacing an analyst.
 
 ### Suggested validation plan (cheap, credible)
 
 1. Run 5–8 moderated tasks with support analysts: one manual, one intent-driven, one ambiguous, one denied mutation, one cancelled plan. Record completion time, error count, and whether participants could explain what the workflow did.
 2. Ask two Likert questions after each run: “I could tell what the workflow would do before it ran” and “I trust the result shown.” Compare with the manual path.
-3. Instrument the interaction counter already present in the UI (`src/app/Workspace.tsx:424–426`) and export it with the report, so the “fewer steps” claim is measured, not asserted.
-4. Test the failure case explicitly: show a failed verification and confirm users notice it. Today that state is unreachable in the code.
+3. Instrument the interaction counter already present in the UI and export it with the report, so the “fewer steps” claim is measured, not asserted.
+4. Test the failure case explicitly: show a failed verification and confirm users notice it. Verification failure is covered by unit tests but has no deliberate tamper control in the demo UI.
 
-## 5. Recommended improvements, in priority order
+## 5. Improvements completed and remaining
 
-1. **Make verification real.** Compare the intended constraints with the source dataset, verify grouping/report content, and emit a genuine failed outcome when a postcondition fails. Add a regression test that turns red on the current code.
-2. **Narrow the mutation denial.** Deny actual mutation requests, not benign read-only mentions of “refund” or “charge reason”. Add tests for both.
-3. **Fix state that misrepresents progress.** Decouple workflow completion from `reportReady` so a successful non-report run is shown as completed; reset the manual-interaction counter; audit validation failures.
-4. **Harden export and routing.** Attach the download anchor before clicking, defer `revokeObjectURL`, handle errors, and treat `#payments`/`#activity` as workspace routes on reload.
-5. **Reduce drift.** Derive landing-page numbers from the data module, share one date validator, add `buildReport.ts` or document why export lives in the UI, and bring docs in line with implemented scope.
-6. **If the idea is taken beyond the hackathon:** integrate a real read-only API with server-side authorisation, persistent audit logs, a real identity provider, and a measured user study. Do not add write/refund actions without a trusted server-side policy layer.
+Completed after the first research pass:
 
+1. **Verification is real enough to fail closed.** The executor recomputes expected rows, checks false positives/negatives, unique count, group reconciliation, and read-only integrity. A tampered selection fails a test.
+2. **Mutation denial is narrower.** Refund, capture, delete, retry, and status-change language is denied; read-only mentions of "refund reason" remain allowed.
+3. **Workflow progress is honest.** Successful non-report runs complete without pretending a report exists; manual changes reset; audit events distinguish success, denial, cancellation, and failure.
+4. **Export and routing are hardened.** The download anchor is attached before click, object URLs are revoked after a delay, clipboard has a fallback, and workspace filters/sections round-trip through the hash.
+5. **Drift is reduced.** The landing page and docs now describe the implemented scope; the workspace and report use the same pure functions; the dataset is 34 records.
+6. **Design and accessibility improved.** The ledger-room visual system, responsive layout, themes, reduced-motion support, and keyboard shortcuts are implemented.
+
+Still open for a production version:
+
+- Server-side authorization and tenant isolation.
+- A real read-only payment API with retention and monitoring.
+- Independent verification against a separate source of truth.
+- A measured study with support analysts.
+- Deployment and a recorded demo for this submission.
 ## 6. Sources
 
 - Stripe Dashboard assistant: https://docs.stripe.com/assistant

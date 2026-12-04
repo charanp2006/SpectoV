@@ -2,104 +2,159 @@
 
 ## Chosen stack
 
-- React + TypeScript for the interactive UI and typed domain model.
-- Vite for local development and production bundling.
-- CSS Modules or plain scoped app styles for a fast, dependency-light interface.
-- Local synthetic fixture data; no required server or AI API.
+- React 19 + TypeScript 7 for the interactive workspace and typed domain model.
+- Vite 8 for local development and a static production bundle.
+- Plain CSS with custom properties for a dependency-light design system.
+- Vitest for deterministic domain/workflow tests.
+- Local synthetic fixtures; no server, model API, or payment provider.
 
-This stack keeps the build runnable on a laptop and leaves time for the important WD-05 behavior: action planning, validation, execution, verification, and the demo.
+The stack is deliberately small. The WD-05 behavior lives in pure TypeScript functions, which makes it testable without a browser and keeps the UI an orchestration layer rather than a second implementation of the rules.
 
-## Build sequence
+## Domain flow
 
-### Phase 1 — Scaffold and baseline
+```mermaid
+flowchart TD
+    A[Request] --> B[parseIntent]
+    B -->|intent| C[buildPlan]
+    B -->|clarification or denial| D[No plan]
+    C --> E[validatePlan]
+    E -->|allowed| F[Review]
+    E -->|invalid| G[Show validation failure]
+    F -->|cancel| H[Audit cancellation]
+    F -->|run| I[executePlan]
+    I --> J[filterPayments + verification]
+    J -->|passed| K[buildReport]
+    J -->|failed| L[Show failed result]
+    K --> M[Export JSON or CSV]
+```
 
-1. Create a React + TypeScript Vite project.
-2. Enable strict TypeScript and add `typecheck`, `dev`, and `build` scripts.
-3. Create the documented source folders and a minimal app shell.
-4. Make the app run locally before adding features.
+### 1. Parse
 
-**Done when:** `npm run typecheck` and `npm run build` both pass.
+`parseIntent.ts` recognizes a small grammar:
 
-### Phase 2 — Synthetic payments and manual controls
+- status words;
+- today / yesterday / last N days / explicit ISO range / all dates;
+- group by reason or status;
+- search by payment ID, customer, or free text;
+- report/export/summary intent;
+- mutation language that must be denied.
 
-1. Define typed payment/status/failure-reason models.
-2. Add 15–25 fictional payment records covering successful/failed statuses, varied dates, amounts, and failure reasons.
-3. Build a payment table with date/status filters and grouping.
-4. Add a visible synthetic-data notice.
+It returns `{ kind: 'intent' }`, `{ kind: 'clarification' }`, or `{ kind: 'denied' }`. Assumptions are included in the intent so the plan can explain them.
 
-**Done when:** Manual filters and grouping produce correct results for the fixtures.
+### 2. Plan
 
-### Phase 3 — Intent to plan
+`buildPlan.ts` converts the intent into ordered `WorkflowAction` objects. Each action has a literal `kind` and typed payload. The plan also carries a human-readable summary and a read-only capability label.
 
-1. Define a typed intent and discriminated `WorkflowAction` union.
-2. Parse two or three supported utterances with deterministic rules.
-3. Build a readable plan from parsed intent.
-4. Reject unsupported and ambiguous requests; do not guess.
+### 3. Validate
 
-**Done when:** Supported utterances create expected plans; unsupported input cannot generate executable actions.
+`validatePlan.ts` is the runtime gate. It checks:
 
-The plan validator must also check unknown runtime input before actions execute. TypeScript's compile-time union is not a substitute for validating data that may later come from an external model or API.
+- plan and action shape;
+- exact allowed keys;
+- action names against the allow-list;
+- valid date/status/group/search parameters;
+- read-only capability;
+- duplicate actions;
+- required report action.
 
-### Phase 4 — Validation and execution
+Do not rely on TypeScript unions for data that could later arrive from an external source. The validator is the boundary.
 
-1. Validate every plan step against the allow-list and current capabilities.
-2. Add a plan review/cancel stage.
-3. Execute allowed actions by calling the same functions used by manual controls.
-4. Verify result postconditions.
-5. Append success, denial, cancellation, and failure audit events.
+### 4. Execute
 
-**Done when:** The scripted request filters the UI correctly and audit entries explain what happened.
+`executePlan.ts` takes a fresh `DemoDataset` snapshot and the validated plan. It resolves the date range, filters records, computes groups, verifies the selection, and returns a new workspace state plus stages. It does not mutate the source records.
 
-### Phase 5 — Report and confirmation
+### 5. Report
 
-1. Generate a report preview from the verified visible data.
-2. Require explicit confirmation before creating a downloadable file.
-3. Test that cancelling export has no effect.
+`buildReport.ts` creates a report only from the verified, visible rows. `serializeReportJson` and `serializeReportCsv` share the report object. CSV escaping is covered by tests.
 
-**Done when:** Preview and export reflect only current filtered data and a user confirmation is required.
+## State ownership
 
-### Phase 6 — Polish and submission
+- `App.tsx` owns the public page route and theme.
+- `Workspace.tsx` owns filters, sort, selected section, active plan, execution result, report readiness, and audit state.
+- `PaymentsPanel.tsx` renders filters, groups, the ledger, and live verification.
+- `IntentPanel.tsx` renders the request form, plan review, execution summary, report preview, copy, and export controls.
+- `AuditTrail.tsx` renders ordered events and clear-history confirmation.
+- `WorkspaceHeader.tsx` owns the full-width brand, section navigation, theme, and exit controls.
+- `TiltCard.tsx`, `LedgerStack3D.tsx`, and `workflowStage.ts` are presentation helpers; they do not own domain state.
+- `storage.ts`, `routing.ts`, and `theme.ts` isolate browser persistence.
 
-1. Add responsive styles, keyboard navigation, focus states, and clear status messages.
-2. Add empty, denied, and failure states.
-3. Test the main flow and edge cases manually and with focused unit tests.
-4. Run typecheck/build from a clean install.
-5. Deploy, verify public access, record the demo, and prepare submission materials.
+## Styling
 
-## Recommended component breakdown
+- `src/app/app.css` is the single design-system stylesheet.
+- Tokens cover paper, surface, ink, muted ink, rule, accent, success, warning, danger, radii, shadows, and type.
+- The dark theme overrides tokens under `:root[data-theme='dark']`.
+- Fonts are imported in `src/main.tsx` from Fontsource packages.
+- The landing hero ledger is built from DOM, not an image.
+- The workspace hero uses a lazily imported Three.js ledger plaque with a static fallback if WebGL is unavailable.
+- GSAP drives the workspace entrance, plan/report transitions, and metric-card pointer tilt.
+- Lenis smooths workspace scrolling and section navigation; it is disabled for reduced motion.
+- Responsive breakpoints run from 1180px down to 560px, with dedicated tablet, phone, and narrow-phone layouts.
+- The mobile ledger scrolls inside its panel; the page itself must not overflow.
+- `prefers-reduced-motion` disables GSAP timelines, pointer tilt, Lenis, count-up animation, and Three.js motion.
 
-- `App`: page layout and shared state.
-- `IntentComposer`: request input and parse feedback.
-- `PlanReview`: ordered actions, validation status, run/cancel actions.
-- `PaymentWorkspace`: filters, table, counts, and group view.
-- `ReportPreview`: result summary and confirmation-gated export.
-- `AuditTrail`: ordered workflow events.
+## Extending the product
 
-Use React state for the small local prototype. Avoid adding a state-management framework unless the app's actual complexity demands it.
+### Add a read/report action
+
+1. Add a literal member to the `WorkflowAction` union in `src/types/domain.ts`.
+2. Add parsing/building logic in `buildPlan.ts`.
+3. Add validation and allowed keys in `validatePlan.ts`.
+4. Apply it in `executePlan.ts`.
+5. Describe it in `describePlan.ts`.
+6. Add a UI control if it should also be available manually.
+7. Add tests for the allowed and malformed shapes.
+
+### Change the parser vocabulary
+
+Keep synonyms close to the parser. Update the assumption copy and table in `SPEC.md`. Add a positive and negative test for each new synonym that could change a filter.
+
+### Add a report format
+
+Build from the existing `InvestigationReport` object. Add a serializer and a test for quoting/escaping. Keep export confirmation separate from report generation.
+
+### Replace the dataset
+
+Preserve the `Payment` contract and the stable `today`/`createdAt` shape. Update verification tests so counts and dates remain explicit. Never add real customer or payment data.
 
 ## Verification checklist
 
-- [ ] Today's failed payment request builds the expected typed plan.
-- [ ] Execution changes the actual filters/grouping and visible rows.
-- [ ] No successful record appears in the failed-only result.
-- [ ] Report preview matches filtered results.
-- [ ] Export does not occur before confirmation.
-- [ ] Ambiguous/unsupported text requests clarification and does not mutate app state.
-- [ ] Denied actions are visible and do not mutate payment data.
-- [ ] Audit events distinguish success, denial, cancellation, and failure.
-- [ ] Keyboard-only use can submit a request, review, execute, and cancel.
-- [ ] No network/API key is needed for the core demo.
-- [ ] Public demo and repository links work when signed out.
+- [x] Scripted request builds the expected typed plan.
+- [x] Execution changes the actual filters, grouping, and visible rows.
+- [x] No successful record appears in a failed-only result.
+- [x] Report preview matches the verified result.
+- [x] Export requires an explicit click after the report exists.
+- [x] Unsupported/ambiguous text asks for clarification without mutating state.
+- [x] Denied actions are visible, audited, and do not mutate payment data.
+- [x] Audit distinguishes success, denial, cancellation, and failure.
+- [x] Keyboard use can submit, review, run, cancel, and navigate.
+- [x] No network/API key is needed for the core demo.
+- [x] Unit tests cover parsing, validation, execution, verification, reports, and routing.
+- [ ] Public deployment and signed-out link verification.
+- [ ] Demo video recorded and backed up.
+- [x] Final production build.
 
-## Six-day work plan
+## Finish-line plan
 
-| Day | Main outcome |
+| Priority | Task |
 |---|---|
-| 1 | Scaffold, app shell, deployed baseline, scope locked |
-| 2 | Synthetic payment workspace and manual filters |
-| 3 | Typed parser and plan review |
-| 4 | Validator, executor, result verification, audit trail |
-| 5 | Report preview, UX polish, focused tests, demo recording |
-| 6 | Freeze features, clean build, submit early, verify links/backups |
+| 1 | Re-check latest visual fixes at desktop and 390px |
+| 2 | Run `npm run typecheck`, `npm test`, then `npm run build` |
+| 3 | Deploy the static build and verify from a signed-out browser |
+| 4 | Record the 3–4 minute demo using `DEMO_SCRIPT.md` |
+| 5 | Back up source, docs, and video; submit early |
 
-Keep deployment, documentation, and the demo recording ahead of the final deadline. Do not spend the first half of the build adding optional AI integrations.
+Do not add a model integration or backend at this stage. The submission is stronger with a narrow, verified, honest workflow than with an unverified feature expansion.
+
+## Command notes
+
+```bash
+npm install
+npm run dev
+npm run typecheck
+npm test
+npm run lint
+npm run build
+npm run preview
+```
+
+If `npm run lint` fails because the native oxlint binding is blocked by a local application-control policy, that is an environment issue. Do not treat it as a source failure; run the project build and tests instead.

@@ -1,6 +1,7 @@
 import { MoonStars, Sun } from '@phosphor-icons/react'
+import type { Theme } from './theme'
 
-export type Theme = 'light' | 'dark'
+export type { Theme } from './theme'
 
 interface ThemeToggleProps {
   theme: Theme
@@ -20,7 +21,7 @@ function ThemeToggle({ theme, onToggle }: ThemeToggleProps) {
       onClick={onToggle}
     >
       <span className="theme-toggle-icon" aria-hidden="true">
-        {theme === 'dark' ? <Sun size={19} /> : <MoonStars size={19} />}
+        {theme === 'dark' ? <Sun size={18} /> : <MoonStars size={18} />}
       </span>
     </button>
   )

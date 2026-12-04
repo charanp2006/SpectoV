@@ -1,16 +1,19 @@
 # SpectoV — IntentDesk
 
-An individual SNH'26 Web Development project for **WD-05: WebIntentOS — Intent-Based Web Navigation**.
+**SNH'26 · Web Development · WD-05: WebIntentOS — Intent-Based Web Navigation**  
+Individual entry. Read-only payment investigation workspace with synthetic data.
 
-IntentDesk is a goal-driven payment investigation workspace. Instead of making support analysts manually visit pages and apply filters, it turns a supported request into a reviewable workflow, executes that workflow against the app's real state, verifies the result, and records an audit trail.
+IntentDesk turns a plain-language payment investigation goal into a short, reviewable workflow, applies it to the actual workspace state, verifies the result independently, and records every action. It is designed to show the difference between an intent layer and a chat overlay: the user sees the plan, the workspace changes, the result is checked, and the receipt remains.
 
-> **Prototype notice:** The initial build uses synthetic demonstration data. It is not connected to a payment provider and must not be used to process real customer or payment information.
+> **Prototype notice:** all payment records are fictional and bundled with the app. There is no payment provider, authentication service, or real customer data.
 
-## Project status
+## Why this exists
 
-The prototype includes a public product landing page, an explicitly demo-only access screen, and a working payment investigation workspace. It supports light and dark themes, responsive navigation, and the original reviewable intent workflow. The scope, architecture, development sequence, requirements, and demo script are in [`docs/`](docs/).
+A support analyst who needs "today's failed payments grouped by reason, plus a report" normally has to open the payment area, choose a date, apply a status filter, choose a grouping, inspect rows, and prepare an export. IntentDesk compresses that navigation into one request while keeping the analyst in control of the consequential parts.
 
-## Quick start
+The product is deliberately narrow. It can read and report. It cannot refund, capture, retry, delete, or change a payment.
+
+## Run locally
 
 Requirements: Node.js 22.18+ and npm.
 
@@ -19,54 +22,144 @@ npm install
 npm run dev
 ```
 
-Run checks:
+Open the printed local URL. The entry flow is:
+
+`landing → demo access → workspace`
+
+## Checks
 
 ```bash
-npm run typecheck
-npm run build
+npm run typecheck   # strict TypeScript build
+npm test            # Vitest domain and workflow tests
+npm run lint        # oxlint
+npm run build       # production bundle
 ```
 
-## First demo flow
+`npm run lint` uses the native oxlint binding. If a machine or application-control policy blocks that binary, run the same source through another approved lint runner; the app build itself does not depend on oxlint.
 
-1. Type: `Show today's failed payments, group them by reason, and prepare a report.`
-2. Review the parsed intent and proposed actions.
-3. Execute the allowed read/report workflow.
-4. Review the grouped synthetic results and report preview.
-5. Inspect the action history and try an unsupported request to see safe clarification.
+## Demo flow
+
+1. Open the demo workspace.
+2. Click **Today’s failures** or enter:
+   > Show today's failed payments, group them by reason, and prepare a report.
+3. Build the review plan. Inspect the typed actions and capability labels.
+4. Run the plan. The filters, table, summary, and group view update.
+5. Confirm the verification strip and open the report preview.
+6. Export CSV or JSON after the explicit click.
+7. Try **Refund request** to see the read-only boundary and an audited denial.
+8. Open **Activity** to inspect the ordered audit trail. Try the theme toggle and a narrow viewport.
+
+## What is implemented
+
+- Public landing page with a code-built payment ledger, working method, and explicit operating limits.
+- Demo-only access screen; no credentials collected and no authentication claim.
+- 34 synthetic payment attempts across statuses, methods, dates, and failure reasons.
+- Deterministic intent parser for supported requests, date ranges, searches, payment IDs, report intent, and safe clarifications.
+- Typed plan builder and runtime allow-list validation before execution.
+- Review, cancel, and run states with keyboard support (`Ctrl/⌘ + Enter`, `Ctrl/⌘ + K`, `Escape`).
+- Independent result verification:
+  - no false positives;
+  - no omitted matches;
+  - complete, duplicate-free selection count;
+  - group totals reconcile;
+  - payment records were not mutated during the read-only run.
+- Synthetic report preview with JSON and CSV export.
+- Persisted audit trail capped at 60 events, including denied, cancelled, and failed outcomes.
+- URL-encoded workspace filters and section deep links.
+- Light/dark themes, responsive layout, visible focus, and accessible status messages.
+- Workspace motion layer: GSAP entrance and panel transitions, a lazily loaded Three.js ledger plaque, Lenis smooth scrolling, and a complete reduced-motion fallback.
+- Domain and routing tests covering parsing, validation, execution, verification, reports, and workflow stages.
+
+## Architecture at a glance
+
+```mermaid
+flowchart TD
+    A[Request text] --> B[Deterministic parser]
+    B -->|supported| C[Typed intent]
+    B -->|ambiguous| D[Clarification]
+    B -->|mutation language| E[Denied and audited]
+    C --> F[Plan builder]
+    F --> G[Runtime allow-list validator]
+    G -->|allowed| H[User reviews plan]
+    G -->|invalid| I[Validation failure]
+    H -->|cancel| J[Cancelled and audited]
+    H -->|run| K[Executor applies plan]
+    K --> L[Independent verification]
+    L -->|failed| M[Failed result]
+    L -->|passed| N[Verified workspace state]
+    N --> O[Report preview]
+    O --> P[Explicit export]
+    P --> Q[Audit trail]
+```
+
+The parser, validator, executor, filters, verification, and report builder are pure TypeScript functions. React owns the page state and renders the workspace. No model call, backend, API key, payment provider, or network request is required for the core demo.
 
 ## Project map
 
 ```text
 SpectoV/
-├── docs/                 Product brief, architecture, requirements, guide, demo
-├── public/               Static assets
+├── docs/                    Product, architecture, requirements, demo, spec, plan
+├── public/                  Static assets
 ├── src/
-│   ├── app/              App composition and UI
-│   ├── data/             Synthetic demo records
-│   ├── features/intent/  Intent parsing, validation, execution, audit events
-│   ├── features/payments/Payment workspace and report logic
-│   ├── types/            Shared domain types
-│   └── main.tsx          Browser entry point
+│   ├── app/                 App composition, routing, theme, storage, UI
+│   │   └── workspace/       Ledger table, intent panel, audit trail
+│   ├── data/                Synthetic payment dataset
+│   ├── features/intent/     Parse, plan, validate, execute, describe
+│   ├── features/payments/   Date ranges, filtering, verification, reports
+│   ├── lib/                 Formatting, downloads, clipboard
+│   ├── types/               Shared domain types
+│   └── main.tsx             Browser entry point
+├── tests/                   Vitest suites
+├── index.html
 ├── package.json
-├── tsconfig.json
 └── vite.config.ts
 ```
 
-## Product and implementation docs
+## Safety boundaries
 
-- [Product brief](docs/PRODUCT_BRIEF.md)
-- [Requirements and acceptance criteria](docs/REQUIREMENTS.md)
-- [Architecture and safety boundaries](docs/ARCHITECTURE.md)
-- [Implementation guide](docs/IMPLEMENTATION_GUIDE.md)
-- [Demo/presentation script](docs/DEMO_SCRIPT.md)
+- Read/report only. Financial mutations are denied at parse time and again by the runtime allow-list.
+- Report export is a separate explicit action from running the workflow.
+- Verification can fail the run instead of presenting a bad result.
+- Audit history stores only the workflow labels, safe details, capabilities, outcomes, and timestamps.
+- Front-end checks demonstrate product behavior; they are not a production security boundary. A real service must enforce authorization on a trusted server.
 
 ## Hackathon alignment
 
-The site publishes a common rubric for all tracks; it does not publish separate scoring weights for individual problem statements. This project targets WD-05 requirements: intent interpretation, workflow generation, permission validation, application-state execution, state verification, failure handling, and an auditable action history. See the [official Web Development track](https://snh.hiringspectov.com/tracks/web-dev/) and [Official Rules](https://snh.hiringspectov.com/rules/).
+WD-05 asks for intent interpretation, workflow generation, permission validation, execution against application state, result verification, failure handling, and an auditable action history. The traceability map is in [SUBMISSION.md](docs/SUBMISSION.md).
+
+| Criterion | Weight | Where it shows |
+|---|---:|---|
+| Technical implementation | 25% | Typed parser/plan/validator/executor, independent verification, persistence, tests |
+| Innovation | 20% | A verified read-only workflow rather than a chat wrapper; denial is part of the workflow |
+| Problem solving | 20% | A real support-analyst investigation compressed into one reviewable request |
+| UX | 15% | Landing, demo access, ledger-room workspace, review states, responsive/mobile, themes |
+| Scalability | 10% | Pure domain functions, typed actions, report schema, clean extension points |
+| Presentation | 10% | Clear narrative, visible boundaries, demo script, submission docs |
+
+## Documentation
+
+- [Product brief](docs/PRODUCT_BRIEF.md)
+- [Specification](docs/SPEC.md)
+- [Build plan](docs/PLAN.md)
+- [Technology stack](docs/TECH_STACK.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Requirements and acceptance criteria](docs/REQUIREMENTS.md)
+- [Implementation guide](docs/IMPLEMENTATION_GUIDE.md)
+- [Demo script](docs/DEMO_SCRIPT.md)
+- [Submission notes](docs/SUBMISSION.md)
+- [Research notes](docs/RESEARCH.md)
 
 ## Data and privacy
 
-All records are synthetic and bundled with the app. Demo access is not real authentication: no account is created, and no credentials are requested or stored. Do not enter real payment credentials, personal information, or confidential business data. The prototype should clearly show each planned action and keep consequential actions behind explicit confirmation.
+All records are synthetic and bundled. Demo access does not create an account. Audit events and theme preference use browser localStorage. Do not enter real payment credentials, personal information, or confidential business data. The app does not send request text to an external service.
+
+## Limitations and next steps
+
+- The parser is a deterministic supported subset, not general natural-language understanding.
+- All data and permissions are client-side; production authorization belongs on a server.
+- Audit history is local to one browser and can be cleared.
+- Deployment, the demo video, and final submission links are still to be completed.
+- A production version would need a narrow server API, tenant authorization, real payment-provider controls, retention policy, and monitoring.
 
 ## License
 
