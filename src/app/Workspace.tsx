@@ -1,117 +1,316 @@
-import { useMemo, useState, type FormEvent } from 'react'
 import {
-  ArrowCounterClockwise,
-  ArrowRight,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react'
+import gsap from 'gsap'
+import { useGSAP } from '@gsap/react'
+import Lenis from 'lenis'
+import {
   CalendarBlank,
-  CaretDoubleLeft,
-  CaretDoubleRight,
-  CaretRight,
-  Check,
-  ClockCounterClockwise,
-  FileArrowDown,
-  FunnelSimple,
-  MagnifyingGlass,
-  SignOut,
+  Plus,
+  SealCheck,
   ShieldCheck,
-  SquaresFour,
   WarningCircle,
-  X,
 } from '@phosphor-icons/react'
-import ThemeToggle, { type Theme } from './ThemeToggle'
-import { getDemoPayments, getTodayDate } from '../data/payments'
+import AuditTrail from './workspace/AuditTrail'
+import IntentPanel, { type LastRunSummary } from './workspace/IntentPanel'
+import LedgerStack3D from './workspace/LedgerStack3D'
+import PaymentsPanel from './workspace/PaymentsPanel'
+import TiltCard from './workspace/TiltCard'
+import WorkspaceHeader from './workspace/WorkspaceHeader'
+import { getWorkflowStages } from './workspace/workflowStage'
+import { getDemoDataset } from '../data/payments'
+import {
+  buildWorkspaceHash,
+  defaultFilters,
+  parseWorkspaceFilters,
+  parseWorkspaceSection,
+  type WorkspaceSection,
+} from './routing'
+import {
+  clearAuditEvents,
+  readAuditEvents,
+  writeAuditEvents,
+} from './storage'
+import { type Theme } from './theme'
+import { useCountUp } from './useCountUp'
 import { buildPlan } from '../features/intent/buildPlan'
-import { executePlan } from '../features/intent/executePlan'
+import { executePlan, makeAuditEvent } from '../features/intent/executePlan'
 import { parseIntent } from '../features/intent/parseIntent'
 import { validatePlan } from '../features/intent/validatePlan'
-import { countByField, filterPayments } from '../features/payments/filterPayments'
+import {
+  countByField,
+  filterPayments,
+  totalAmount,
+  verifySelection,
+} from '../features/payments/filterPayments'
+import {
+  buildReport,
+  reportFileName,
+  serializeReportCsv,
+  serializeReportJson,
+} from '../features/payments/buildReport'
+import { describeDateRange, formatIsoDate } from '../features/payments/dateRange'
+import { copyText, downloadTextFile } from '../lib/download'
+import { formatCurrency } from '../lib/format'
 import type {
   AuditEvent,
-  GroupField,
-  PaymentStatus,
+  ReportPayload,
   WorkflowPlan,
   WorkspaceFilters,
 } from '../types/domain'
 
+gsap.registerPlugin(useGSAP)
+
 const initialPrompt =
   "Show today's failed payments, group them by reason, and prepare a report."
-
-const demoPayments = getDemoPayments()
-
-function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    maximumFractionDigits: 0,
-  }).format(amount)
-}
-
-function formatTime(value: string): string {
-  return new Intl.DateTimeFormat('en-IN', {
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(value))
-}
-
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat('en-IN', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  }).format(new Date(`${value}T00:00:00`))
-}
 
 interface WorkspaceProps {
   theme: Theme
   onThemeToggle: () => void
+  initialSection?: WorkspaceSection
 }
 
-function Workspace({ theme, onThemeToggle }: WorkspaceProps) {
-  const today = getTodayDate()
-  const [filters, setFilters] = useState<WorkspaceFilters>({
-    date: today,
-    status: 'Failed',
-    groupBy: 'reason',
-  })
+function Workspace({ theme, onThemeToggle, initialSection }: WorkspaceProps) {
+  const [dataset] = useState(() => getDemoDataset())
+  const today = dataset.today
+
+  const [filters, setFilters] = useState<WorkspaceFilters>(() =>
+    typeof window === 'undefined'
+      ? defaultFilters(today)
+      : parseWorkspaceFilters(window.location.hash, today),
+  )
   const [prompt, setPrompt] = useState('')
   const [pendingPlan, setPendingPlan] = useState<WorkflowPlan | null>(null)
+  const [lastRequest, setLastRequest] = useState('')
+  const [lastRun, setLastRun] = useState<LastRunSummary | null>(null)
+  const [report, setReport] = useState<ReportPayload | null>(null)
   const [message, setMessage] = useState('')
-  const [messageKind, setMessageKind] = useState<'info' | 'error'>('info')
-  const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([])
-  const [reportReady, setReportReady] = useState(false)
-  const [manualInteractions, setManualInteractions] = useState(0)
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [messageKind, setMessageKind] = useState<'info' | 'error' | 'success'>('info')
+  const [auditEvents, setAuditEvents] = useState<AuditEvent[]>(() =>
+    typeof window === 'undefined' ? [] : readAuditEvents(),
+  )
+  const [manualChanges, setManualChanges] = useState(0)
+  const [activeSection, setActiveSection] = useState<WorkspaceSection>(() => {
+    if (typeof window === 'undefined') return initialSection ?? 'payments'
+    return parseWorkspaceSection(window.location.hash) ?? initialSection ?? 'payments'
+  })
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+
+  const shellRef = useRef<HTMLDivElement>(null)
+  const lenisRef = useRef<Lenis | null>(null)
 
   const visiblePayments = useMemo(
-    () => filterPayments(demoPayments, filters),
-    [filters],
+    () => filterPayments(dataset.payments, filters, today),
+    [dataset.payments, filters, today],
   )
   const groups = useMemo(
     () => countByField(visiblePayments, filters.groupBy),
     [visiblePayments, filters.groupBy],
   )
-  const todayFailures = demoPayments.filter(
+  const verification = useMemo(
+    () => verifySelection(dataset.payments, filters, visiblePayments, today),
+    [dataset.payments, filters, visiblePayments, today],
+  )
+  const selectedPayment =
+    visiblePayments.find((payment) => payment.id === selectedId) ?? null
+  const todayFailures = dataset.payments.filter(
     (payment) =>
       payment.createdAt.slice(0, 10) === today && payment.status === 'Failed',
   ).length
-  const successRate = Math.round(
-    (demoPayments.filter((payment) => payment.status === 'Succeeded').length /
-      demoPayments.length) *
-      100,
+  const todayTotal = dataset.payments.filter(
+    (payment) => payment.createdAt.slice(0, 10) === today,
+  ).length
+
+  const visibleCount = useCountUp(visiblePayments.length)
+  const visibleAmount = useCountUp(totalAmount(visiblePayments))
+  const failedToday = useCountUp(todayFailures)
+  const stages = getWorkflowStages(Boolean(pendingPlan), Boolean(lastRun))
+  const checksPassed = verification.checks.filter((check) => check.passed).length
+  const dateLabel = describeDateRange(filters.date)
+
+  useEffect(() => {
+    const hash = buildWorkspaceHash(filters, activeSection)
+    if (window.location.hash !== hash) {
+      window.history.replaceState(null, '', hash)
+    }
+  }, [filters, activeSection])
+
+  useEffect(() => {
+    writeAuditEvents(auditEvents)
+  }, [auditEvents])
+
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+    const lenis = new Lenis({
+      duration: 1.05,
+      smoothWheel: true,
+      wheelMultiplier: 0.92,
+    })
+    lenisRef.current = lenis
+
+    let frame = 0
+    function raf(time: number) {
+      lenis.raf(time)
+      frame = window.requestAnimationFrame(raf)
+    }
+    frame = window.requestAnimationFrame(raf)
+
+    return () => {
+      window.cancelAnimationFrame(frame)
+      lenis.destroy()
+      if (lenisRef.current === lenis) lenisRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!initialSection) return
+    const frame = window.requestAnimationFrame(() => scrollToSection(initialSection))
+    return () => window.cancelAnimationFrame(frame)
+  }, [initialSection])
+
+  useEffect(() => {
+    const paymentSection = document.getElementById('payments-panel')
+    const activitySection = document.getElementById('activity-panel')
+    if (!paymentSection || !activitySection || !('IntersectionObserver' in window)) {
+      return
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((left, right) => right.intersectionRatio - left.intersectionRatio)[0]
+        if (!visible) return
+
+        setActiveSection(
+          visible.target.id === 'activity-panel' ? 'activity' : 'payments',
+        )
+      },
+      { rootMargin: '-18% 0px -58% 0px', threshold: [0.05, 0.25, 0.55] },
+    )
+
+    observer.observe(paymentSection)
+    observer.observe(activitySection)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        focusRequest()
+      }
+
+      if (event.key === 'Escape' && pendingPlan) {
+        event.preventDefault()
+        cancelPlan()
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [pendingPlan])
+
+  useGSAP(
+    () => {
+      const media = gsap.matchMedia()
+      media.add('(prefers-reduced-motion: no-preference)', () => {
+        const timeline = gsap.timeline({ defaults: { ease: 'power3.out' } })
+
+        timeline
+          .from('.desk-bar-inner', { y: -14, opacity: 0, duration: 0.5 })
+          .from(
+            '.case-hero-copy > *',
+            { y: 22, opacity: 0, duration: 0.55, stagger: 0.06 },
+            '-=0.28',
+          )
+          .from(
+            '.case-hero-art',
+            { opacity: 0, scale: 0.96, rotateY: -8, duration: 0.7 },
+            '-=0.45',
+          )
+          .from(
+            '.case-metric .tilt-card-inner',
+            { y: 18, opacity: 0, duration: 0.5, stagger: 0.06 },
+            '-=0.45',
+          )
+          .from(
+            '.command-panel',
+            { y: 34, opacity: 0, duration: 0.65 },
+            '-=0.35',
+          )
+          .from(
+            '.ledger-board',
+            { y: 34, opacity: 0, duration: 0.65 },
+            '-=0.45',
+          )
+          .from(
+            '.log-sheet',
+            { y: 24, opacity: 0, duration: 0.5 },
+            '-=0.45',
+          )
+      })
+
+      return () => media.revert()
+    },
+    { scope: shellRef },
   )
+
+  function record(event: AuditEvent) {
+    setAuditEvents((events) => [event, ...events].slice(0, 60))
+  }
+
+  function recordMany(events: AuditEvent[]) {
+    setAuditEvents((current) => [...[...events].reverse(), ...current].slice(0, 60))
+  }
+
+  function scrollToTarget(target: HTMLElement | null, offset: number) {
+    if (!target) return
+
+    if (lenisRef.current) {
+      lenisRef.current.scrollTo(target, { offset, duration: 1 })
+      return
+    }
+
+    target.scrollIntoView({
+      block: 'start',
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? 'auto'
+        : 'smooth',
+    })
+  }
+
+  function focusRequest() {
+    const input = document.getElementById('intent-input')
+    scrollToTarget(input, -150)
+    input?.focus({ preventScroll: true })
+  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const parsed = parseIntent(prompt)
     setPendingPlan(null)
-    setReportReady(false)
+    setReport(null)
+    setLastRun(null)
+
+    const parsed = parseIntent(prompt, today)
 
     if (parsed.kind === 'denied') {
       setMessage(parsed.message)
       setMessageKind('error')
-      setAuditEvents((events) => [
-        makeUiAudit('Financial action denied', 'denied', parsed.message),
-        ...events,
-      ])
+      record(
+        makeAuditEvent(
+          'Financial action denied',
+          'denied',
+          parsed.message,
+          'payments.write',
+        ),
+      )
       return
     }
 
@@ -126,566 +325,381 @@ function Workspace({ theme, onThemeToggle }: WorkspaceProps) {
     if (!validation.allowed) {
       setMessage(validation.message)
       setMessageKind('error')
+      record(
+        makeAuditEvent(
+          'Workflow validation',
+          'denied',
+          validation.message,
+          'workflow.validate',
+        ),
+      )
       return
     }
 
     setPendingPlan(plan)
+    setLastRequest(prompt)
     setMessage('Review the proposed steps before running this workflow.')
     setMessageKind('info')
   }
 
-  function handleRunPlan() {
+  function handleRun() {
     if (!pendingPlan) return
 
-    const result = executePlan(pendingPlan, demoPayments)
+    const result = executePlan(pendingPlan, dataset.payments)
+
     if (result.kind === 'denied') {
       setMessage(result.message)
       setMessageKind('error')
-      setAuditEvents((events) => [result.auditEvent, ...events])
+      record(result.auditEvent)
       setPendingPlan(null)
       return
     }
 
-    setFilters(result.execution.filters)
-    setReportReady(result.execution.reportPrepared)
-    setAuditEvents((events) => [...result.execution.auditEvents, ...events])
-    setMessage(
-      `Workflow verified. ${result.execution.payments.length} matching payment${result.execution.payments.length === 1 ? '' : 's'} found.`,
-    )
-    setMessageKind('info')
+    if (result.kind === 'failed') {
+      setMessage(result.message)
+      setMessageKind('error')
+      record(result.auditEvent)
+      setPendingPlan(null)
+      return
+    }
+
+    const execution = result.execution
+    setFilters(execution.filters)
+    setManualChanges(0)
+    setSelectedId(null)
     setPendingPlan(null)
-  }
-
-  function updateManualFilter<Key extends keyof WorkspaceFilters>(
-    key: Key,
-    value: WorkspaceFilters[Key],
-  ) {
-    setFilters((current) => ({ ...current, [key]: value }))
-    setManualInteractions((count) => count + 1)
-    setReportReady(false)
-  }
-
-  function resetWorkspace() {
-    setFilters({ date: today, status: 'Failed', groupBy: 'reason' })
-    setPendingPlan(null)
-    setReportReady(false)
-    setMessage('')
-  }
-
-  function confirmExport() {
-    const rows = visiblePayments.map((payment) => ({
-      id: payment.id,
-      date: payment.createdAt.slice(0, 10),
-      status: payment.status,
-      reason: payment.reason ?? '',
-      amount: payment.amount,
-      currency: payment.currency,
-    }))
-    const file = new Blob([JSON.stringify(rows, null, 2)], {
-      type: 'application/json',
+    setLastRun({
+      count: execution.payments.length,
+      verification: execution.verification,
+      reportPrepared: execution.reportPrepared,
     })
-    const href = URL.createObjectURL(file)
-    const link = document.createElement('a')
-    link.href = href
-    link.download = 'intentdesk-synthetic-report.json'
-    link.click()
-    URL.revokeObjectURL(href)
-    setAuditEvents((events) => [
-      makeUiAudit(
-        'Export report',
-        'success',
-        'The synthetic report was exported after confirmation.',
-      ),
-      ...events,
-    ])
-    setMessage('Synthetic report exported.')
-    setMessageKind('info')
+    setReport(
+      execution.reportPrepared
+        ? buildReport({
+            payments: execution.payments,
+            filters: execution.filters,
+            verification: execution.verification,
+            request: lastRequest,
+          })
+        : null,
+    )
+    recordMany(execution.auditEvents)
+    setMessage(
+      `Workflow verified. ${execution.payments.length} matching payment${execution.payments.length === 1 ? '' : 's'} found; ${execution.verification.checks.filter((check) => check.passed).length} checks passed.`,
+    )
+    setMessageKind('success')
   }
 
   function cancelPlan() {
     setPendingPlan(null)
-    setMessage('Plan cancelled. Workspace data was not changed.')
+    setMessage('Plan cancelled. The workspace was not changed.')
     setMessageKind('info')
-    setAuditEvents((events) => [
-      makeUiAudit(
+    record(
+      makeAuditEvent(
         'Workflow cancelled',
         'cancelled',
         'You cancelled before execution.',
+        'workflow.run',
       ),
-      ...events,
-    ])
+    )
+  }
+
+  function updateFilter<Key extends keyof WorkspaceFilters>(
+    key: Key,
+    value: WorkspaceFilters[Key],
+  ) {
+    setFilters((current) => ({ ...current, [key]: value }))
+    setManualChanges((count) => count + 1)
+    setReport(null)
+    setLastRun(null)
+    setSelectedId(null)
+    setMessage('')
+  }
+
+  function handleReset() {
+    setFilters(defaultFilters(today))
+    setPendingPlan(null)
+    setReport(null)
+    setLastRun(null)
+    setSelectedId(null)
+    setManualChanges(0)
+    setMessage('View reset to today’s payment ledger.')
+    setMessageKind('info')
+    record(
+      makeAuditEvent(
+        'Reset workspace view',
+        'success',
+        'Restored the default read-only view.',
+        'workspace.reset',
+      ),
+    )
+  }
+
+  function handlePrepareReport() {
+    const payload = buildReport({
+      payments: visiblePayments,
+      filters,
+      verification,
+      request: lastRequest || prompt || 'Manual report from the verified workspace view.',
+    })
+    setReport(payload)
+    setMessage('Report preview prepared from the current verified view.')
+    setMessageKind('success')
+    record(
+      makeAuditEvent(
+        'Prepare report preview',
+        'success',
+        `${payload.summary.count} synthetic records prepared for explicit export.`,
+        'reports.prepare',
+      ),
+    )
+  }
+
+  function handleExport(format: 'json' | 'csv') {
+    const payload =
+      report ??
+      buildReport({
+        payments: visiblePayments,
+        filters,
+        verification,
+        request: lastRequest || prompt || 'Manual report from the verified workspace view.',
+      })
+
+    try {
+      downloadTextFile(
+        reportFileName(payload, format),
+        format === 'json' ? serializeReportJson(payload) : serializeReportCsv(payload),
+        format === 'json' ? 'application/json' : 'text/csv;charset=utf-8',
+      )
+      setReport(payload)
+      setMessage(`Synthetic report exported as ${format.toUpperCase()}.`)
+      setMessageKind('success')
+      record(
+        makeAuditEvent(
+          `Export report (${format.toUpperCase()})`,
+          'success',
+          `${payload.summary.count} records exported after confirmation.`,
+          'reports.export',
+        ),
+      )
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : 'The export failed.'
+      setMessage(detail)
+      setMessageKind('error')
+      record(makeAuditEvent('Export report', 'failed', detail, 'reports.export'))
+    }
+  }
+
+  async function handleCopyPlan() {
+    if (!pendingPlan) return
+    try {
+      await copyText(
+        JSON.stringify({ request: lastRequest, actions: pendingPlan.actions }, null, 2),
+      )
+      setMessage('Plan copied as JSON.')
+      setMessageKind('success')
+    } catch {
+      setMessage('The browser blocked clipboard access.')
+      setMessageKind('error')
+    }
+  }
+
+  async function handleCopyReport() {
+    if (!report) return
+    try {
+      await copyText(serializeReportJson(report))
+      setMessage('Report JSON copied.')
+      setMessageKind('success')
+    } catch {
+      setMessage('The browser blocked clipboard access.')
+      setMessageKind('error')
+    }
+  }
+
+  function handleUseExample() {
+    setPrompt(initialPrompt)
+    setPendingPlan(null)
+    setMessage('Example request added. Build the plan to review it.')
+    setMessageKind('info')
+    focusRequest()
+  }
+
+  function handleScenario(scenario: string) {
+    setPrompt(scenario)
+    setPendingPlan(null)
+    setMessage('Sample request loaded. Build the plan to review it.')
+    setMessageKind('info')
+    focusRequest()
+  }
+
+  function handlePromptKeyDown(event: ReactKeyboardEvent<HTMLTextAreaElement>) {
+    if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+      event.preventDefault()
+      event.currentTarget.form?.requestSubmit()
+    }
+  }
+
+  function handleClearAudit() {
+    setAuditEvents([])
+    clearAuditEvents()
+    setMessage('Workflow history cleared from this browser.')
+    setMessageKind('info')
+  }
+
+  function handleNavigate(section: WorkspaceSection) {
+    setActiveSection(section)
+    scrollToSection(section)
+  }
+
+  function scrollToSection(section: WorkspaceSection) {
+    const id = section === 'activity' ? 'activity-panel' : 'payments-panel'
+    scrollToTarget(document.getElementById(id), -78)
   }
 
   return (
-    <div className={`app-shell${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>
+    <div className="app-shell desk-shell" ref={shellRef}>
       <a className="skip-link" href="#main-content">Skip to content</a>
 
-      <aside className="sidebar" id="workspace-sidebar">
-        <div className="sidebar-header">
-          <a className="brand" href="#workspace" aria-label="IntentDesk workspace">
-            <span className="brand-mark"><SquaresFour size={22} weight="fill" /></span>
-            <span className="brand-copy">
-              <strong>IntentDesk</strong>
-              <small>Payments workspace</small>
-            </span>
-          </a>
-        </div>
-        <div className="sidebar-section-row">
-          <div className="sidebar-section-label">Workspace</div>
-          <button
-            className="icon-button sidebar-toggle"
-            type="button"
-            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            aria-expanded={!sidebarCollapsed}
-            aria-controls="workspace-sidebar"
-            title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
-          >
-            {sidebarCollapsed
-              ? <CaretDoubleRight size={18} />
-              : <CaretDoubleLeft size={18} />}
-          </button>
-        </div>
+      <WorkspaceHeader
+        theme={theme}
+        activeSection={activeSection}
+        onThemeToggle={onThemeToggle}
+        onNavigate={handleNavigate}
+      />
 
-        <nav className="primary-nav" aria-label="Workspace navigation">
-          <a className="nav-item active" href="#payments" aria-current="page" aria-label="Payments" title="Payments">
-            <SquaresFour size={20} weight="regular" />
-            <span>Payments</span>
-          </a>
-          <a className="nav-item" href="#activity" aria-label="Activity" title="Activity">
-            <ClockCounterClockwise size={20} weight="regular" />
-            <span>Activity</span>
-          </a>
-        </nav>
-
-        <div className="sidebar-bottom">
-          <div className="local-data-note">
-            <ShieldCheck size={18} weight="regular" />
-            <span>Demo data stays in this browser</span>
-          </div>
-          <div className="profile">
-            <div className="avatar" aria-hidden="true">AM</div>
-            <div className="profile-copy">
-              <strong>Alex Morgan</strong>
-              <small>Support analyst</small>
-            </div>
-            <span className="profile-status" aria-label="Demo profile" />
-          </div>
-        </div>
-      </aside>
-
-      <main className="main-content" id="main-content">
-        <header className="topbar">
-          <div className="workspace-path">
-            <span>Support workspace</span>
-            <CaretRight size={14} />
-            <strong>Payments</strong>
-          </div>
-          <div className="topbar-actions">
-            <a className="topbar-signout" href="#home" aria-label="Exit demo workspace">
-              <SignOut size={18} />
-              <span>Exit demo</span>
-            </a>
-            <ThemeToggle theme={theme} onToggle={onThemeToggle} />
-            <div className="environment-tag">
-              <span className="environment-dot" />
-              Synthetic workspace
-            </div>
-          </div>
-        </header>
-
-        <div className="page-content">
-          <section className="page-heading">
-            <div className="page-heading-copy">
-              <p className="eyebrow">Daily review</p>
-              <h1 className="heading-1">Payment investigations</h1>
-              <p className="page-subtitle body-1">
-                Review failed attempts and prepare a clear report without
-                hunting through filters.
+      <main className="main-content desk-main" id="main-content">
+        <div className="desk-content">
+          <section className="case-hero" aria-labelledby="workspace-heading">
+            <div className="case-hero-copy">
+              <p className="eyebrow"><span aria-hidden="true" /> Daily review</p>
+              <h1 className="display-2" id="workspace-heading">Payment investigations</h1>
+              <p className="page-subtitle">
+                Review failed attempts, verify the selection, and prepare a clear
+                report without hunting through filters.
               </p>
+              <div className="case-hero-meta">
+                <span className="review-date">
+                  <CalendarBlank size={16} />
+                  {formatIsoDate(today)}
+                </span>
+                <span className="hero-mode">
+                  <ShieldCheck size={16} />
+                  Read-only workflow
+                </span>
+              </div>
             </div>
-            <div className="heading-actions">
-              <span className="review-date">
-                <CalendarBlank size={18} />
-                {formatDate(today)}
-              </span>
-              <button
-                className="button button-secondary"
-                onClick={resetWorkspace}
-                type="button"
-              >
-                <ArrowCounterClockwise size={18} />
-                Reset filters
+
+            <div className="case-hero-side">
+              <div className="case-hero-art">
+                <LedgerStack3D />
+                <span className="case-art-label">
+                  <SealCheck size={13} weight="bold" />
+                  {checksPassed}/{verification.checks.length} checks
+                </span>
+              </div>
+              <button className="button button-accent" onClick={focusRequest} type="button">
+                <Plus size={17} />
+                New request
               </button>
             </div>
           </section>
 
-          <section className="summary-strip" aria-label="Payment summary">
-            <div className="summary-lead">
-              <span className="summary-marker"><WarningCircle size={20} weight="fill" /></span>
-              <div>
-                <strong>{todayFailures} failed today</strong>
-                <span>Need a closer look</span>
-              </div>
-            </div>
-            <div className="summary-stat">
-              <span>Payment attempts</span>
-              <strong>{demoPayments.length}</strong>
-              <small>Across the demo dataset</small>
-            </div>
-            <div className="summary-stat">
-              <span>Successful</span>
-              <strong>{successRate}%</strong>
-              <small>Across the demo dataset</small>
-            </div>
-            <p className="summary-disclaimer">Illustrative data only</p>
+          <section className="case-metrics" aria-label="Payment summary">
+            <TiltCard className="case-metric case-metric-alert">
+              <span className="case-metric-top">
+                <span>Failed today</span>
+                <WarningCircle size={18} weight="fill" />
+              </span>
+              <strong className="case-metric-value">{failedToday}</strong>
+              <span className="case-metric-note">
+                Across {todayTotal} attempts in the demo ledger
+              </span>
+            </TiltCard>
+
+            <TiltCard className="case-metric">
+              <span className="case-metric-top">
+                <span>Visible records</span>
+                <span className="case-metric-index">02</span>
+              </span>
+              <strong className="case-metric-value">{visibleCount}</strong>
+              <span className="case-metric-note">{filters.status} · {dateLabel}</span>
+            </TiltCard>
+
+            <TiltCard className="case-metric">
+              <span className="case-metric-top">
+                <span>Visible amount</span>
+                <span className="case-metric-index">03</span>
+              </span>
+              <strong className="case-metric-value case-metric-money">
+                {formatCurrency(visibleAmount)}
+              </strong>
+              <span className="case-metric-note">Synthetic INR</span>
+            </TiltCard>
+
+            <TiltCard className="case-metric case-metric-verified">
+              <span className="case-metric-top">
+                <span>Selection verified</span>
+                <SealCheck size={18} weight="bold" />
+              </span>
+              <strong className="case-metric-value">
+                {checksPassed}<small>/{verification.checks.length}</small>
+              </strong>
+              <span className="case-metric-note">
+                False positives, omissions, and read-only integrity
+              </span>
+            </TiltCard>
           </section>
 
-          <section className="workbench">
-            <div className="workspace-panel" id="payments">
-              <div className="section-heading">
-                <div>
-                  <div className="table-title-row">
-                    <h2 className="heading-3">Failed payments</h2>
-                    <span className="result-count">{visiblePayments.length}</span>
-                  </div>
-                  <p>Filter and inspect the attempts in this queue.</p>
-                </div>
-                <button
-                  className="button button-text"
-                  onClick={() => {
-                    setPrompt(initialPrompt)
-                    setMessage('Example request added. Build a plan to review it.')
-                    setMessageKind('info')
-                    document.getElementById('intent-input')?.focus()
-                  }}
-                  type="button"
-                >
-                  <MagnifyingGlass size={18} />
-                  Start an investigation
-                </button>
-              </div>
+          <IntentPanel
+            prompt={prompt}
+            onPromptChange={setPrompt}
+            onSubmit={handleSubmit}
+            onKeyDown={handlePromptKeyDown}
+            message={message}
+            messageKind={messageKind}
+            pendingPlan={pendingPlan}
+            stages={stages}
+            lastRun={lastRun}
+            report={report}
+            onRun={handleRun}
+            onCancel={cancelPlan}
+            onUseExample={handleUseExample}
+            onScenario={handleScenario}
+            onPrepareReport={handlePrepareReport}
+            onExport={handleExport}
+            onCopyPlan={handleCopyPlan}
+            onCopyReport={handleCopyReport}
+          />
 
-              <div className="filter-toolbar">
-                <label className="filter-field">
-                  <span>Date</span>
-                  <span className="input-shell">
-                    <CalendarBlank size={16} />
-                    <input
-                      aria-label="Filter by date"
-                      type="date"
-                      value={filters.date === 'all' ? '' : filters.date}
-                      onChange={(event) =>
-                        updateManualFilter('date', event.target.value || 'all')
-                      }
-                    />
-                  </span>
-                </label>
-                <label className="filter-field">
-                  <span>Status</span>
-                  <span className="input-shell">
-                    <FunnelSimple size={16} />
-                    <select
-                      aria-label="Filter by status"
-                      value={filters.status}
-                      onChange={(event) =>
-                        updateManualFilter(
-                          'status',
-                          event.target.value as PaymentStatus | 'All',
-                        )
-                      }
-                    >
-                      <option>All</option>
-                      <option>Failed</option>
-                      <option>Succeeded</option>
-                      <option>Pending</option>
-                    </select>
-                  </span>
-                </label>
-                <label className="filter-field">
-                  <span>Group results by</span>
-                  <span className="input-shell">
-                    <SquaresFour size={16} />
-                    <select
-                      aria-label="Group by"
-                      value={filters.groupBy}
-                      onChange={(event) =>
-                        updateManualFilter(
-                          'groupBy',
-                          event.target.value as GroupField,
-                        )
-                      }
-                    >
-                      <option value="reason">Failure reason</option>
-                      <option value="status">Status</option>
-                    </select>
-                  </span>
-                </label>
-                <span className="interaction-counter">
-                  {manualInteractions} manual changes
-                </span>
-              </div>
+          <PaymentsPanel
+            filters={filters}
+            today={today}
+            payments={visiblePayments}
+            allPayments={dataset.payments}
+            groups={groups}
+            verification={verification}
+            selectedPayment={selectedPayment}
+            manualChanges={manualChanges}
+            onFilterChange={updateFilter}
+            onDatePreset={(range) => updateFilter('date', range)}
+            onSelect={setSelectedId}
+            onReset={handleReset}
+            onStartInvestigation={focusRequest}
+          />
 
-              <div className="group-summary" aria-label="Results grouped by reason">
-                <div className="group-summary-heading">
-                  <span>Results by {filters.groupBy === 'reason' ? 'failure reason' : 'status'}</span>
-                  <span>{visiblePayments.length} records</span>
-                </div>
-                {groups.length > 0 ? (
-                  <div className="group-list">
-                    {groups.map((group) => (
-                      <div className="group-row" key={group.label}>
-                        <span className="group-indicator" />
-                        <span>{group.label}</span>
-                        <strong>{group.count}</strong>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="group-empty">No results to group for these filters.</p>
-                )}
-              </div>
-
-              <div className="table-wrap">
-                <table>
-                  <caption className="sr-only">Filtered synthetic payment attempts</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Payment</th>
-                      <th scope="col">Customer</th>
-                      <th scope="col">Date and time</th>
-                      <th scope="col">Status</th>
-                      <th scope="col">Failure reason</th>
-                      <th className="amount-cell" scope="col">Amount</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {visiblePayments.map((payment) => (
-                      <tr key={payment.id}>
-                        <td><span className="payment-id">{payment.id}</span></td>
-                        <td>
-                          <span className="customer-cell">
-                            <span className="customer-avatar" aria-hidden="true">
-                              {payment.customer.split(' ').map((part) => part[0]).join('')}
-                            </span>
-                            {payment.customer}
-                          </span>
-                        </td>
-                        <td>
-                          <span className="date-cell">
-                            {formatDate(payment.createdAt.slice(0, 10))}
-                            <small>{formatTime(payment.createdAt)}</small>
-                          </span>
-                        </td>
-                        <td><StatusBadge status={payment.status} /></td>
-                        <td className={payment.reason ? '' : 'muted-cell'}>
-                          {payment.reason ?? 'Not applicable'}
-                        </td>
-                        <td className="amount-cell">{formatCurrency(payment.amount)}</td>
-                      </tr>
-                    ))}
-                    {visiblePayments.length === 0 && (
-                      <tr>
-                        <td className="empty-row" colSpan={6}>
-                          No payments match these filters. Choose a different date or status.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-
-              <div className="table-footer">
-                <span>
-                  Showing <strong>{visiblePayments.length}</strong> of {demoPayments.length} synthetic attempts
-                </span>
-                <span className="data-note"><span /> No live payment data</span>
-              </div>
-            </div>
-
-            <aside className="intent-panel" aria-label="IntentDesk workflow">
-              <div className="intent-panel-head">
-                <span className="intent-mark"><SquaresFour size={20} weight="fill" /></span>
-                <div>
-                  <h2 className="heading-3">Describe the work</h2>
-                  <p>Build a plan before changing the workspace.</p>
-                </div>
-              </div>
-
-              <ol className="workflow-progress" aria-label="Workflow stages">
-                <li className={pendingPlan || reportReady ? 'complete' : 'current'}>
-                  <span>{pendingPlan || reportReady ? <Check size={14} /> : '1'}</span>
-                  Describe
-                </li>
-                <li className={reportReady ? 'complete' : pendingPlan ? 'current' : ''}>
-                  <span>{reportReady ? <Check size={14} /> : '2'}</span>
-                  Review
-                </li>
-                <li className={reportReady ? 'complete' : ''}>
-                  <span>{reportReady ? <Check size={14} /> : '3'}</span>
-                  Run
-                </li>
-              </ol>
-
-              <form className="intent-form" onSubmit={handleSubmit}>
-                <label htmlFor="intent-input">What do you need to find?</label>
-                <textarea
-                  id="intent-input"
-                  value={prompt}
-                  onChange={(event) => setPrompt(event.target.value)}
-                  placeholder="Show today's failed payments, grouped by reason..."
-                  rows={4}
-                />
-                <button
-                  className="example-request"
-                  onClick={() => setPrompt(initialPrompt)}
-                  type="button"
-                >
-                  Use the example request
-                </button>
-                <button className="button button-primary run-button" type="submit">
-                  Build review plan
-                  <ArrowRight size={18} />
-                </button>
-              </form>
-
-              {message && (
-                <div className={`feedback-message ${messageKind}`} role="status">
-                  {messageKind === 'error'
-                    ? <WarningCircle size={18} weight="fill" />
-                    : <Check size={18} weight="bold" />}
-                  <p>{message}</p>
-                </div>
-              )}
-
-              {pendingPlan && (
-                <div className="plan-card">
-                  <div className="plan-heading">
-                    <strong>Review these steps</strong>
-                    <span>{pendingPlan.actions.length} actions</span>
-                  </div>
-                  <ol>
-                    {pendingPlan.actions.map((action, index) => (
-                      <li key={`${action.type}-${index}`}>
-                        <span className="step-number">{index + 1}</span>
-                        <span>{describeAction(action)}</span>
-                        <Check className="step-check" size={16} weight="bold" />
-                      </li>
-                    ))}
-                  </ol>
-                  <div className="plan-actions">
-                    <button className="button button-quiet" onClick={cancelPlan} type="button">
-                      <X size={17} />
-                      Cancel
-                    </button>
-                    <button className="button button-confirm" onClick={handleRunPlan} type="button">
-                      Run these steps
-                      <ArrowRight size={17} />
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {reportReady && (
-                <div className="report-card" id="reports">
-                  <div className="report-heading">
-                    <FileArrowDown size={20} />
-                    <div>
-                      <strong>Report preview ready</strong>
-                      <small>{visiblePayments.length} matching records</small>
-                    </div>
-                  </div>
-                  <p>Export a JSON snapshot of these verified synthetic results.</p>
-                  <button className="button button-export" onClick={confirmExport} type="button">
-                    Confirm and export
-                    <ArrowRight size={17} />
-                  </button>
-                </div>
-              )}
-
-              <div className="safety-note">
-                <ShieldCheck size={18} />
-                <p>Financial changes are blocked. You approve each report export.</p>
-              </div>
-            </aside>
-          </section>
-
-          <section className="audit-panel" id="activity">
-            <div className="audit-heading">
-              <div className="audit-title">
-                <ClockCounterClockwise size={20} />
-                <h2 className="heading-3">Workflow history</h2>
-              </div>
-              <span className="audit-count">{auditEvents.length} events</span>
-            </div>
-            <p className="audit-description">
-              Every planned action and its outcome appears here.
-            </p>
-            {auditEvents.length === 0 ? (
-              <div className="audit-empty">
-                <span className="audit-empty-icon"><ClockCounterClockwise size={20} /></span>
-                <div>
-                  <strong>No workflow activity yet</strong>
-                  <p>Build a review plan to see its steps recorded here.</p>
-                </div>
-              </div>
-            ) : (
-              <ol className="audit-list">
-                {auditEvents.map((event) => (
-                  <li key={event.id}>
-                    <span className={`audit-status ${event.outcome}`}>
-                      {event.outcome === 'success' ? <Check size={16} weight="bold" /> : <WarningCircle size={16} />}
-                    </span>
-                    <div className="audit-copy">
-                      <strong>{event.label}</strong>
-                      <small>{event.detail}</small>
-                    </div>
-                    <time>{formatTime(event.createdAt)}</time>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </section>
+          <AuditTrail events={auditEvents} onClear={handleClearAudit} />
 
           <footer className="page-footer">
-            <span>IntentDesk uses synthetic records for this demonstration.</span>
-            <span><ShieldCheck size={16} /> No payment provider is connected.</span>
+            <span>
+              IntentDesk uses {dataset.payments.length} synthetic records for this
+              demonstration.
+            </span>
+            <span><ShieldCheck size={15} /> No payment provider is connected.</span>
           </footer>
         </div>
       </main>
     </div>
   )
-}
-
-function StatusBadge({ status }: { status: PaymentStatus }) {
-  return <span className={`status-badge ${status.toLowerCase()}`}>{status}</span>
-}
-
-function describeAction(action: WorkflowPlan['actions'][number]): string {
-  switch (action.type) {
-    case 'set-date':
-      return `Use date ${formatDate(action.value)}`
-    case 'set-status':
-      return `Filter ${action.value.toLowerCase()} payments`
-    case 'group-by':
-      return `Group by ${action.value}`
-    case 'prepare-report':
-      return 'Prepare a report preview'
-  }
-}
-
-function makeUiAudit(
-  label: string,
-  outcome: AuditEvent['outcome'],
-  detail: string,
-): AuditEvent {
-  return {
-    id: `${Date.now()}-${label}`,
-    label,
-    outcome,
-    detail,
-    createdAt: new Date().toISOString(),
-  }
 }
 
 export default Workspace

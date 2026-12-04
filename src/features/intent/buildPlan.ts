@@ -6,14 +6,18 @@ import type {
 
 export function buildPlan(
   intent: InvestigationIntent,
-  today: string,
+  _today: string,
 ): WorkflowPlan {
-  const date = intent.date === 'today' ? today : intent.date
   const actions: WorkflowAction[] = [
-    { type: 'set-date', value: date },
+    { type: 'set-date', value: intent.date },
     { type: 'set-status', value: intent.status },
-    { type: 'group-by', value: intent.groupBy },
   ]
+
+  if (intent.search) {
+    actions.push({ type: 'set-search', value: intent.search })
+  }
+
+  actions.push({ type: 'group-by', value: intent.groupBy })
 
   if (intent.prepareReport) {
     actions.push({ type: 'prepare-report' })
