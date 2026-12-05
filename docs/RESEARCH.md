@@ -1,11 +1,11 @@
 # IntentDesk market and user-value research
 
-Scope: competitor and user-value landscape for the WD-05 “WebIntentOS / intent-based web navigation” prototype, focused on 2024–2026. Research date: 2026-12-01. This is desk research plus source-code review, not user testing of IntentDesk itself.
+Scope: competitor and user-value landscape for the IntentDesk “intent-based web navigation” product, focused on 2024–2026. Research date: 2026-12-01. This is desk research plus source-code review, not user testing of IntentDesk itself.
 
 ## 1. Short answer
 
 - Does the same idea already exist? **Parts of it do, and mature products cover most of the value proposition.** No product found is an exact clone of this specific combination (natural-language goal → typed plan → plan review → deterministic execution against the *same app's* filters → verification → audit trail, on synthetic payment data). However, Stripe's own AI surfaces already do natural-language payment investigation with sourced data and confirmation, and enterprise platforms already ship plan approval, allow-listing, traces, and audit logs.
-- How unique is it? **Unique as a teaching/demo artifact; not unique as technology or product category.** The differentiator is the explicit, inspectable safety loop and the fact that the app's real UI state changes, not the parser or the workflow concept.
+- How unique is it? **Distinct as a product prototype; not unique as technology or product category.** The differentiator is the explicit, inspectable safety loop and the fact that the app's real UI state changes, not the parser or the workflow concept.
 - How useful is it? **Useful as a demo and as a design pattern; limited as a product.** The underlying user need (fewer navigation steps, explainable automation) is well supported by adoption data. This specific prototype is deliberately not useful for real payment operations: 34 synthetic records, a small supported grammar, no provider integration, and no real auth. It does persist the audit trail and workspace state locally, but not on a server.
 - Do users like and appreciate it? **Unknown for IntentDesk; no user testing exists.** Comparable governed-AI and natural-language-analytics products score well (roughly 4.4–4.7/5 on G2) and show real adoption, which suggests the *pattern* is appreciated, but that cannot be transferred to this prototype without testing.
 
@@ -41,7 +41,7 @@ Sources for this table: Stripe documentation and blog posts listed in section 6;
 ### Caveats that weaken the claim
 
 - Verification is stronger than the original plan but not fully independent: the selected set and the expected set are both produced with `matchesPayment`, so the predicate itself is not proven by the check. The count, duplicate, group-reconciliation, and read-only-integrity checks add independent structure, and tests cover a tampered selection. A production system would verify against a separate query or source-of-truth snapshot.
-- The access screen is a hash link, not authentication; this is disclosed but must not be presented as a security control.
+- The access screen is an explicit demo route, not authentication; this is disclosed but must not be presented as a security control.
 - There is no server-side permission enforcement, persistence, real data source, or multi-user story.
 
 **Verdict:** the idea is not new; the *framing and pedagogical clarity* are. Position it as a demo of “safe, inspectable intent execution” rather than as a novel platform.
@@ -62,7 +62,7 @@ Sources for this table: Stripe documentation and blog posts listed in section 6;
 
 ### What this means for IntentDesk
 
-- **Likely appreciated in a demo/judging context:** the flow is legible, the safety story is explicit, and the UI shows the plan and its effects. Reviewers/evaluators are likely to value the transparency.
+- **Likely appreciated in a product review context:** the flow is legible, the safety story is explicit, and the UI shows the plan and its effects. Reviewers/evaluators are likely to value the transparency.
 - **Not yet validated with actual support analysts.** No interviews, usability sessions, task-completion measurements, or satisfaction scores exist. The project's own success measures call for recording real interaction counts rather than inventing percentages (`docs/PRODUCT_BRIEF.md:81–88`).
 - **Practical usefulness today is low** outside the demo: a small supported grammar, 34 records, client-side state, no real auth, and no provider. The value is in proving a workflow pattern, not in replacing an analyst.
 
@@ -80,7 +80,7 @@ Completed after the first research pass:
 1. **Verification is real enough to fail closed.** The executor recomputes expected rows, checks false positives/negatives, unique count, group reconciliation, and read-only integrity. A tampered selection fails a test.
 2. **Mutation denial is narrower.** Refund, capture, delete, retry, and status-change language is denied; read-only mentions of "refund reason" remain allowed.
 3. **Workflow progress is honest.** Successful non-report runs complete without pretending a report exists; manual changes reset; audit events distinguish success, denial, cancellation, and failure.
-4. **Export and routing are hardened.** The download anchor is attached before click, object URLs are revoked after a delay, clipboard has a fallback, and workspace filters/sections round-trip through the hash.
+4. **Export and routing are hardened.** The download anchor is attached before click, object URLs are revoked after a delay, clipboard has a fallback, and workspace filters and sections round-trip through the URL.
 5. **Drift is reduced.** The landing page and docs now describe the implemented scope; the workspace and report use the same pure functions; the dataset is 34 records.
 6. **Design and accessibility improved.** The ledger-room visual system, responsive layout, themes, reduced-motion support, and keyboard shortcuts are implemented.
 
@@ -90,7 +90,7 @@ Still open for a production version:
 - A real read-only payment API with retention and monitoring.
 - Independent verification against a separate source of truth.
 - A measured study with support analysts.
-- Deployment and a recorded demo for this submission.
+- Deployment and a recorded walkthrough for the release.
 ## 6. Sources
 
 - Stripe Dashboard assistant: https://docs.stripe.com/assistant

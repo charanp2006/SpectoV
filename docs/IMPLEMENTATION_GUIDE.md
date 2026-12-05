@@ -8,7 +8,7 @@
 - Vitest for deterministic domain/workflow tests.
 - Local synthetic fixtures; no server, model API, or payment provider.
 
-The stack is deliberately small. The WD-05 behavior lives in pure TypeScript functions, which makes it testable without a browser and keeps the UI an orchestration layer rather than a second implementation of the rules.
+The stack is deliberately small. The product behavior lives in pure TypeScript functions, which makes it testable without a browser and keeps the UI an orchestration layer rather than a second implementation of the rules.
 
 ## Domain flow
 
@@ -87,6 +87,7 @@ Do not rely on TypeScript unions for data that could later arrive from an extern
 - The landing hero ledger is built from DOM, not an image.
 - The workspace hero uses a lazily imported Three.js ledger plaque with a static fallback if WebGL is unavailable.
 - GSAP drives the workspace entrance, plan/report transitions, and metric-card pointer tilt.
+- The identity mark is a static SVG; the logo itself has no animation.
 - Lenis smooths workspace scrolling and section navigation; it is disabled for reduced motion.
 - Responsive breakpoints run from 1180px down to 560px, with dedicated tablet, phone, and narrow-phone layouts.
 - The mobile ledger scrolls inside its panel; the page itself must not overflow.
@@ -143,7 +144,7 @@ Preserve the `Payment` contract and the stable `today`/`createdAt` shape. Update
 | 4 | Record the 3–4 minute demo using `DEMO_SCRIPT.md` |
 | 5 | Back up source, docs, and video; submit early |
 
-Do not add a model integration or backend at this stage. The submission is stronger with a narrow, verified, honest workflow than with an unverified feature expansion.
+Do not add a model integration or backend at this stage. The product is stronger with a narrow, verified, honest workflow than with an unverified feature expansion.
 
 ## Command notes
 

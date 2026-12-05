@@ -506,35 +506,26 @@ svg {
 }
 
 .brand-glyph {
-  position: relative;
   display: block;
   width: 17px;
   height: 17px;
-  border: 1.5px solid currentColor;
-  border-radius: 2px;
 }
 
-.brand-glyph::before,
-.brand-glyph::after {
-  content: '';
-  position: absolute;
-  background: currentColor;
+.access-logo-mark {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  flex: none;
+  place-items: center;
+  border-radius: var(--radius-md);
+  background: var(--ink);
+  color: var(--on-ink);
+  box-shadow: 0 10px 28px rgba(33, 28, 22, 0.18);
 }
 
-.brand-glyph::before {
-  top: 4px;
-  left: 3px;
-  width: 7px;
-  height: 1px;
-  box-shadow: 0 3px 0 currentColor, 0 6px 0 currentColor;
-}
-
-.brand-glyph::after {
-  top: 4px;
-  right: 3px;
-  width: 2px;
-  height: 7px;
-  opacity: 0.55;
+.access-logo-mark .brand-glyph {
+  width: 30px;
+  height: 30px;
 }
 
 /* Landing */
@@ -1381,6 +1372,22 @@ svg {
   width: 100%;
   max-width: 440px;
   margin: 0 auto;
+}
+
+.access-logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.access-logo > span {
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  line-height: 1.3;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
 }
 
 .access-card .display-3 {
@@ -2818,6 +2825,60 @@ svg {
   content: '—';
   position: absolute;
   left: -11px;
+}
+
+.plan-delta {
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid var(--panel-line);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--panel-soft) 62%, transparent);
+}
+
+.plan-delta .panel-kicker {
+  display: block;
+  margin-bottom: 5px;
+}
+
+.plan-delta ul {
+  display: grid;
+  gap: 4px;
+}
+
+.plan-delta li {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) 11px minmax(0, 1fr);
+  gap: 5px;
+  align-items: center;
+  font-size: 8.5px;
+  line-height: 1.35;
+}
+
+.plan-delta li > span:first-child {
+  color: var(--panel-muted);
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.delta-from {
+  color: var(--panel-muted);
+  text-decoration: line-through;
+}
+
+.delta-to {
+  color: var(--panel-success);
+}
+
+.plan-delta li > svg {
+  color: var(--panel-muted);
+}
+
+.plan-delta-empty {
+  color: var(--panel-muted);
+  font-size: 9px;
+  line-height: 1.4;
 }
 
 .plan-steps {
@@ -4628,6 +4689,20 @@ svg {
 .command-output .plan-heading span,
 .command-output .run-complete-head > span:last-child {
   font-size: 8.5px;
+}
+
+.command-output .plan-delta {
+  margin-top: 10px;
+  padding: 10px;
+}
+
+.command-output .plan-delta li {
+  grid-template-columns: 54px minmax(0, 1fr) 12px minmax(0, 1fr);
+  font-size: 9.5px;
+}
+
+.command-output .plan-delta li > span:first-child {
+  font-size: 8px;
 }
 
 .command-output .plan-steps {

@@ -12,7 +12,7 @@ Support analysts often need to navigate several pages, choose filters, inspect f
 
 ## Target user
 
-An operations or customer-support analyst reviewing a queue of payment attempts and preparing a summary for follow-up. The hackathon prototype uses fictional data and does not connect to real payment systems.
+An operations or customer-support analyst reviewing a queue of payment attempts and preparing a summary for follow-up. The prototype uses fictional data and does not connect to real payment systems.
 
 ## Proposed solution
 
@@ -61,7 +61,7 @@ flowchart LR
 
 ## Goals
 
-- Deliver one polished, end-to-end WD-05 flow suitable for a live demo.
+- Deliver one polished, end-to-end investigation flow suitable for a live demo.
 - Make supported intents deterministic and transparent.
 - Demonstrate permission checks, confirmation, state verification, and failure handling.
 - Measure the manual and intent-based workflows on the same demo data.

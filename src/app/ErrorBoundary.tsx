@@ -44,7 +44,7 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
               <ArrowCounterClockwise size={17} />
               Reload workspace
             </button>
-            <a className="button button-secondary" href="#home">
+            <a className="button button-secondary" href="/">
               <House size={17} />
               Back to overview
             </a>

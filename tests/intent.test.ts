@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { getDemoDataset } from '../src/data/payments'
 import { buildPlan } from '../src/features/intent/buildPlan'
+import { describeWorkspaceDelta } from '../src/features/intent/describePlan'
 import { executePlan } from '../src/features/intent/executePlan'
 import { parseIntent } from '../src/features/intent/parseIntent'
 import { validatePlan } from '../src/features/intent/validatePlan'
@@ -8,7 +9,7 @@ import { buildReport, serializeReportCsv, serializeReportJson } from '../src/fea
 import { filterPayments, verifySelection } from '../src/features/payments/filterPayments'
 import { getTodayDate, serializeDateRange } from '../src/features/payments/dateRange'
 import {
-  buildWorkspaceHash,
+  buildWorkspacePath,
   parseRoute,
   parseWorkspaceFilters,
   parseWorkspaceSection,
@@ -211,21 +212,52 @@ describe('payment investigation intent', () => {
 })
 
 describe('workspace routing and workflow stages', () => {
-  it('round-trips filters and the activity section through the hash', () => {
+  it('describes the exact workspace change before a plan runs', () => {
+    const plan = buildPlan(
+      parseSuccess("Show today's failed payments, group them by reason, and prepare a report."),
+      today,
+    )
+    const delta = describeWorkspaceDelta(
+      {
+        date: { kind: 'all' },
+        status: 'All',
+        groupBy: 'status',
+        query: '',
+      },
+      plan,
+    )
+
+    expect(delta.map((item) => item.label)).toEqual(['Date', 'Status', 'Grouping'])
+    expect(delta.find((item) => item.label === 'Grouping')?.to).toBe('Failure reason')
+  })
+
+  it('round-trips filters and the activity section through clean paths', () => {
     const filters: WorkspaceFilters = {
       date: { kind: 'range', from: '2026-03-10', to: '2026-03-12' },
       status: 'All',
       groupBy: 'status',
       query: 'risk',
     }
-    const hash = buildWorkspaceHash(filters, 'activity')
+    const path = buildWorkspacePath(filters, 'activity')
 
-    expect(hash).toContain('#workspace?')
-    expect(parseWorkspaceSection(hash)).toBe('activity')
-    expect(parseWorkspaceFilters(hash, today)).toEqual(filters)
-    expect(parseRoute(hash)).toEqual({ route: 'workspace', section: 'activity' })
+    expect(path).toContain('/activity?')
+    expect(parseWorkspaceSection(path)).toBe('activity')
+    expect(parseWorkspaceFilters(path, today)).toEqual(filters)
+    expect(parseRoute(path)).toEqual({ route: 'workspace', section: 'activity' })
+    expect(parseRoute('/activity')).toEqual({ route: 'workspace', section: 'activity' })
+    expect(parseRoute('/workspace')).toEqual({ route: 'workspace', section: 'payments' })
+    expect(parseRoute('/workspace/activity')).toEqual({ route: 'workspace', section: 'activity' })
+    expect(parseRoute('/access')).toEqual({ route: 'sign-in' })
+    expect(parseRoute('/')).toEqual({ route: 'home' })
+  })
+
+  it('still accepts legacy hash links during migration', () => {
     expect(parseRoute('#activity')).toEqual({ route: 'workspace', section: 'activity' })
     expect(parseRoute('#payments')).toEqual({ route: 'workspace', section: 'payments' })
+    expect(parseRoute('#workspace?section=activity')).toEqual({
+      route: 'workspace',
+      section: 'activity',
+    })
   })
 
   it('serializes every supported date range', () => {

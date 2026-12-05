@@ -11,35 +11,59 @@ export interface RouteState {
 
 const statuses = new Set<PaymentStatus | 'All'>(['Failed', 'Succeeded', 'Pending', 'All'])
 
-export function parseRoute(hash: string): RouteState | null {
-  const raw = hash.replace(/^#/, '').replace(/^\//, '')
-  const [path] = raw.split('?')
+interface RouteInput {
+  path: string
+  search: string
+}
+
+function splitRouteInput(input: string): RouteInput {
+  const trimmed = input.trim()
+
+  if (trimmed.startsWith('#')) {
+    const [path, search = ''] = trimmed.slice(1).split('?')
+    return {
+      path: path.replace(/^\/+|\/+$/g, ''),
+      search,
+    }
+  }
+
+  const url = new URL(trimmed, 'https://intentdesk.local')
+  return {
+    path: url.pathname.replace(/^\/+|\/+$/g, ''),
+    search: url.search.replace(/^\?/, ''),
+  }
+}
+
+export function parseRoute(input: string): RouteState | null {
+  const { path, search } = splitRouteInput(input)
 
   switch (path) {
     case '':
     case 'home':
       return { route: 'home' }
-    case 'sign-in':
     case 'access':
+    case 'demo':
+    case 'sign-in':
       return { route: 'sign-in' }
-    case 'workspace':
-      return { route: 'workspace', section: parseWorkspaceSection(hash) }
-    case 'payments':
-      return { route: 'workspace', section: 'payments' }
     case 'activity':
+    case 'workspace/activity':
       return { route: 'workspace', section: 'activity' }
+    case 'payments':
+    case 'workspace': {
+      const section = new URLSearchParams(search).get('section')
+      return {
+        route: 'workspace',
+        section: section === 'activity' ? 'activity' : 'payments',
+      }
+    }
     default:
       return null
   }
 }
 
-export function parseWorkspaceSection(hash: string): WorkspaceSection | undefined {
-  const params = new URLSearchParams(hash.split('?')[1] ?? '')
-  const section = params.get('section')
-  if (section === 'activity') return 'activity'
-  if (section === 'payments') return 'payments'
-
-  return undefined
+export function parseWorkspaceSection(input: string): WorkspaceSection | undefined {
+  const parsed = parseRoute(input)
+  return parsed?.route === 'workspace' ? parsed.section : undefined
 }
 
 export function defaultFilters(today: string): WorkspaceFilters {
@@ -51,9 +75,10 @@ export function defaultFilters(today: string): WorkspaceFilters {
   }
 }
 
-export function parseWorkspaceFilters(hash: string, today: string): WorkspaceFilters {
+export function parseWorkspaceFilters(input: string, today: string): WorkspaceFilters {
   const defaults = defaultFilters(today)
-  const params = new URLSearchParams(hash.split('?')[1] ?? '')
+  const { search } = splitRouteInput(input)
+  const params = new URLSearchParams(search)
 
   const dateValue = params.get('d')
   const statusValue = params.get('s')
@@ -74,7 +99,7 @@ export function parseWorkspaceFilters(hash: string, today: string): WorkspaceFil
   }
 }
 
-export function buildWorkspaceHash(
+export function buildWorkspacePath(
   filters: WorkspaceFilters,
   section?: WorkspaceSection,
 ): string {
@@ -83,9 +108,15 @@ export function buildWorkspaceHash(
   params.set('s', filters.status)
   params.set('g', filters.groupBy)
   if (filters.query.trim()) params.set('q', filters.query.trim())
-  if (section === 'activity') params.set('section', 'activity')
 
-  return `#workspace?${params.toString()}`
+  const path = section === 'activity' ? '/activity' : '/workspace'
+  return `${path}?${params.toString()}`
+}
+
+export function canonicalPath(state: RouteState): string {
+  if (state.route === 'home') return '/'
+  if (state.route === 'sign-in') return '/access'
+  return state.section === 'activity' ? '/activity' : '/workspace'
 }
 
 export function filtersEqual(left: WorkspaceFilters, right: WorkspaceFilters): boolean {

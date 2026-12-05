@@ -11,12 +11,17 @@ import {
   X,
 } from '@phosphor-icons/react'
 import BrandMark from '../BrandMark'
-import { describeWorkflowAction, describeCapability } from '../../features/intent/describePlan'
+import {
+  describeCapability,
+  describeWorkflowAction,
+  describeWorkspaceDelta,
+} from '../../features/intent/describePlan'
 import { reportSummaryLine } from '../../features/payments/buildReport'
 import type {
   ReportPayload,
   VerificationReport,
   WorkflowPlan,
+  WorkspaceFilters,
 } from '../../types/domain'
 import { formatCurrency, formatTimestamp } from '../../lib/format'
 import type { WorkflowStageView } from './workflowStage'
@@ -37,6 +42,7 @@ interface IntentPanelProps {
   message: string
   messageKind: 'info' | 'error' | 'success'
   pendingPlan: WorkflowPlan | null
+  filters: WorkspaceFilters
   stages: WorkflowStageView
   lastRun: LastRunSummary | null
   report: ReportPayload | null
@@ -77,6 +83,7 @@ function IntentPanel({
   message,
   messageKind,
   pendingPlan,
+  filters,
   stages,
   lastRun,
   report,
@@ -266,6 +273,29 @@ function IntentPanel({
                     ))}
                   </ul>
                 )}
+
+                {(() => {
+                  const delta = describeWorkspaceDelta(filters, pendingPlan)
+                  return (
+                    <div className="plan-delta">
+                      <span className="panel-kicker">Workspace change</span>
+                      {delta.length === 0 ? (
+                        <p className="plan-delta-empty">Filters already match this plan.</p>
+                      ) : (
+                        <ul>
+                          {delta.map((item) => (
+                            <li key={item.label}>
+                              <span>{item.label}</span>
+                              <span className="delta-from">{item.from}</span>
+                              <ArrowRight size={11} />
+                              <span className="delta-to">{item.to}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )
+                })()}
 
                 <ol className="plan-steps">
                   {pendingPlan.actions.map((action, index) => (

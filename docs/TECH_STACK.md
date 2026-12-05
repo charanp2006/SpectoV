@@ -51,7 +51,7 @@ Fonts are bundled locally through Fontsource. No Google Fonts request is require
 | `src/features/payments/buildReport.ts` | Verified report object plus JSON/CSV serialization |
 | `src/data/payments.ts` | 34 synthetic payment records and stable demo snapshot |
 | `src/app/storage.ts` | Versioned, validated audit persistence |
-| `src/app/routing.ts` | Workspace hash encoding, parsing, and section routing |
+| `src/app/routing.ts` | Workspace path and query encoding, parsing, and section routing |
 | `src/lib/download.ts` | File download and clipboard helpers |
 | `src/lib/format.ts` | Currency, number, time, percent, and initials formatting |
 

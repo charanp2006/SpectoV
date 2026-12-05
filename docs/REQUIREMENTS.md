@@ -26,7 +26,7 @@ The user can enter a goal in plain language and submit it.
 
 Supported intent becomes a readable ordered list of typed actions.
 
-**Acceptance:** the plan shows date range, status filter, grouping field, optional search, assumptions, and report request. No action outside the allow-list can be represented as executable.
+**Acceptance:** the plan shows date range, status filter, grouping field, optional search, assumptions, report request, and a before/after workspace delta for filters that will change. No action outside the allow-list can be represented as executable.
 
 ### FR-05 — Review and cancel
 
@@ -80,7 +80,7 @@ The user can find records by synthetic payment ID or customer, and can request s
 
 The user can switch light/dark theme, navigate sections, and return to a URL-encoded workspace state.
 
-**Acceptance:** theme persists and respects reduced motion. Filters, sort, and section round-trip through the workspace hash. Invalid hash values fall back safely.
+**Acceptance:** theme persists and respects reduced motion. Filters, sort, and section round-trip through the workspace URL. Invalid routes or filter values fall back safely.
 
 ### FR-14 — Responsive and keyboard-accessible UI
 
@@ -122,12 +122,12 @@ Verified locally:
 
 ```text
 npm run typecheck  → pass
-npm test           → 12/12 pass
+npm test           → 14/14 pass
 ```
 
 Browser checks covered landing, access, workspace, plan, execution, report, export, denial, dark mode, and 390px mobile layout. No console errors or horizontal page overflow were observed.
 
-## Hackathon deliverables
+## Project deliverables
 
 - [x] Working local web app.
 - [x] Public source repository.
@@ -139,7 +139,7 @@ Browser checks covered landing, access, workspace, plan, execution, report, expo
 - [ ] Deployed public URL.
 - [ ] Recorded demo video.
 - [ ] Final signed-out link verification.
-- [ ] Backups of project and submission assets.
+- [ ] Backups of project and release assets.
 
 ## Out of scope
 

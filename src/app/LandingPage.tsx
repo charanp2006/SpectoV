@@ -63,7 +63,7 @@ function LandingPage({ theme, onThemeToggle }: LandingPageProps) {
       <a className="skip-link" href="#landing-main">Skip to content</a>
 
       <header className="marketing-header">
-        <a className="brand marketing-brand" href="#home" aria-label="IntentDesk home">
+        <a className="brand marketing-brand" href="/" aria-label="IntentDesk home">
           <span className="brand-mark"><BrandMark size={22} /></span>
           <span className="brand-copy">
             <strong>IntentDesk</strong>
@@ -77,9 +77,9 @@ function LandingPage({ theme, onThemeToggle }: LandingPageProps) {
           <button className="nav-link" type="button" onClick={() => scrollToSection('limits')}>
             Operating limits
           </button>
-          <a className="marketing-signin" href="#sign-in">Demo access</a>
+          <a className="marketing-signin" href="/access">Demo access</a>
           <ThemeToggle theme={theme} onToggle={onThemeToggle} />
-          <a className="button button-primary marketing-cta" href="#sign-in">
+          <a className="button button-primary marketing-cta" href="/access">
             <span className="marketing-cta-label-full">Open the demo</span>
             <span className="marketing-cta-label-compact" aria-hidden="true">Demo</span>
             <ArrowRight size={16} />
@@ -103,7 +103,7 @@ function LandingPage({ theme, onThemeToggle }: LandingPageProps) {
               keeps the receipt.
             </p>
             <div className="hero-actions">
-              <a className="button button-primary hero-primary" href="#sign-in">
+              <a className="button button-primary hero-primary" href="/access">
                 Open the demo workspace
                 <ArrowRight size={17} />
               </a>
@@ -276,7 +276,7 @@ function LandingPage({ theme, onThemeToggle }: LandingPageProps) {
               This prototype is deliberately narrow. The boundary is part of the
               product, not a footnote.
             </p>
-            <a className="text-link" href="#sign-in">
+            <a className="text-link" href="/access">
               Try the demo
               <ArrowRight size={16} />
             </a>
@@ -300,12 +300,12 @@ function LandingPage({ theme, onThemeToggle }: LandingPageProps) {
       </main>
 
       <footer className="marketing-footer">
-        <a className="footer-brand" href="#home">
+        <a className="footer-brand" href="/">
           <span className="brand-mark small"><BrandMark size={16} /></span>
           IntentDesk
         </a>
-        <span>SNH’26 · WD-05 · Individual entry · Fictional payment data</span>
-        <a href="#sign-in">Enter demo workspace <ArrowRight size={14} /></a>
+        <span>Read-only · Fictional payment data · Runs locally</span>
+        <a href="/access">Enter demo workspace <ArrowRight size={14} /></a>
       </footer>
     </div>
   )

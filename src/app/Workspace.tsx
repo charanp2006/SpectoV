@@ -1,6 +1,7 @@
 import {
   useEffect,
   useMemo,
+  useLayoutEffect,
   useRef,
   useState,
   type FormEvent,
@@ -25,7 +26,7 @@ import WorkspaceHeader from './workspace/WorkspaceHeader'
 import { getWorkflowStages } from './workspace/workflowStage'
 import { getDemoDataset } from '../data/payments'
 import {
-  buildWorkspaceHash,
+  buildWorkspacePath,
   defaultFilters,
   parseWorkspaceFilters,
   parseWorkspaceSection,
@@ -82,7 +83,7 @@ function Workspace({ theme, onThemeToggle, initialSection }: WorkspaceProps) {
   const [filters, setFilters] = useState<WorkspaceFilters>(() =>
     typeof window === 'undefined'
       ? defaultFilters(today)
-      : parseWorkspaceFilters(window.location.hash, today),
+      : parseWorkspaceFilters(window.location.pathname + window.location.search, today),
   )
   const [prompt, setPrompt] = useState('')
   const [pendingPlan, setPendingPlan] = useState<WorkflowPlan | null>(null)
@@ -97,12 +98,13 @@ function Workspace({ theme, onThemeToggle, initialSection }: WorkspaceProps) {
   const [manualChanges, setManualChanges] = useState(0)
   const [activeSection, setActiveSection] = useState<WorkspaceSection>(() => {
     if (typeof window === 'undefined') return initialSection ?? 'payments'
-    return parseWorkspaceSection(window.location.hash) ?? initialSection ?? 'payments'
+    return parseWorkspaceSection(window.location.pathname + window.location.search) ?? initialSection ?? 'payments'
   })
   const [selectedId, setSelectedId] = useState<string | null>(null)
 
   const shellRef = useRef<HTMLDivElement>(null)
   const lenisRef = useRef<Lenis | null>(null)
+  const scrollGuardUntilRef = useRef(0)
 
   const visiblePayments = useMemo(
     () => filterPayments(dataset.payments, filters, today),
@@ -134,9 +136,10 @@ function Workspace({ theme, onThemeToggle, initialSection }: WorkspaceProps) {
   const dateLabel = describeDateRange(filters.date)
 
   useEffect(() => {
-    const hash = buildWorkspaceHash(filters, activeSection)
-    if (window.location.hash !== hash) {
-      window.history.replaceState(null, '', hash)
+    const path = buildWorkspacePath(filters, activeSection)
+    const current = `${window.location.pathname}${window.location.search}`
+    if (current !== path) {
+      window.history.replaceState(null, '', path)
     }
   }, [filters, activeSection])
 
@@ -168,10 +171,25 @@ function Workspace({ theme, onThemeToggle, initialSection }: WorkspaceProps) {
     }
   }, [])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!initialSection) return
-    const frame = window.requestAnimationFrame(() => scrollToSection(initialSection))
-    return () => window.cancelAnimationFrame(frame)
+    setActiveSection(initialSection)
+    scrollGuardUntilRef.current = Date.now() + 1300
+
+    const target = document.getElementById(
+      initialSection === 'activity' ? 'activity-panel' : 'payments-panel',
+    )
+    if (!target) return
+
+    if (lenisRef.current) {
+      lenisRef.current.scrollTo(target, { offset: -78, immediate: true })
+      return
+    }
+
+    window.scrollTo({
+      top: target.getBoundingClientRect().top + window.scrollY - 78,
+      behavior: 'auto',
+    })
   }, [initialSection])
 
   useEffect(() => {
@@ -183,6 +201,8 @@ function Workspace({ theme, onThemeToggle, initialSection }: WorkspaceProps) {
 
     const observer = new IntersectionObserver(
       (entries) => {
+        if (Date.now() < scrollGuardUntilRef.current) return
+
         const visible = entries
           .filter((entry) => entry.isIntersecting)
           .sort((left, right) => right.intersectionRatio - left.intersectionRatio)[0]
@@ -547,6 +567,7 @@ function Workspace({ theme, onThemeToggle, initialSection }: WorkspaceProps) {
   }
 
   function handleNavigate(section: WorkspaceSection) {
+    scrollGuardUntilRef.current = Date.now() + 1300
     setActiveSection(section)
     scrollToSection(section)
   }
@@ -658,6 +679,7 @@ function Workspace({ theme, onThemeToggle, initialSection }: WorkspaceProps) {
             message={message}
             messageKind={messageKind}
             pendingPlan={pendingPlan}
+            filters={filters}
             stages={stages}
             lastRun={lastRun}
             report={report}

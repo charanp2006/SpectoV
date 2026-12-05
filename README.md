@@ -1,7 +1,6 @@
-# SpectoV — IntentDesk
+# IntentDesk
 
-**SNH'26 · Web Development · WD-05: WebIntentOS — Intent-Based Web Navigation**  
-Individual entry. Read-only payment investigation workspace with synthetic data.
+**A verified, read-only payment investigation workspace.**
 
 IntentDesk turns a plain-language payment investigation goal into a short, reviewable workflow, applies it to the actual workspace state, verifies the result independently, and records every action. It is designed to show the difference between an intent layer and a chat overlay: the user sees the plan, the workspace changes, the result is checked, and the receipt remains.
 
@@ -37,6 +36,10 @@ npm run build       # production bundle
 
 `npm run lint` uses the native oxlint binding. If a machine or application-control policy blocks that binary, run the same source through another approved lint runner; the app build itself does not depend on oxlint.
 
+## Static hosting
+
+The app uses clean paths, so the host must rewrite unknown paths to `index.html`. `public/_redirects` covers Netlify-style hosts and `vercel.json` covers Vercel. For other static hosts, enable the equivalent SPA fallback.
+
 ## Demo flow
 
 1. Open the demo workspace.
@@ -56,6 +59,7 @@ npm run build       # production bundle
 - 34 synthetic payment attempts across statuses, methods, dates, and failure reasons.
 - Deterministic intent parser for supported requests, date ranges, searches, payment IDs, report intent, and safe clarifications.
 - Typed plan builder and runtime allow-list validation before execution.
+- Pre-execution workspace delta showing exactly which filters will change, from current value to proposed value.
 - Review, cancel, and run states with keyboard support (`Ctrl/⌘ + Enter`, `Ctrl/⌘ + K`, `Escape`).
 - Independent result verification:
   - no false positives;
@@ -65,7 +69,7 @@ npm run build       # production bundle
   - payment records were not mutated during the read-only run.
 - Synthetic report preview with JSON and CSV export.
 - Persisted audit trail capped at 60 events, including denied, cancelled, and failed outcomes.
-- URL-encoded workspace filters and section deep links.
+- Clean path routes (`/workspace`, `/activity`) with URL-encoded filters and section deep links.
 - Light/dark themes, responsive layout, visible focus, and accessible status messages.
 - Workspace motion layer: GSAP entrance and panel transitions, a lazily loaded Three.js ledger plaque, Lenis smooth scrolling, and a complete reduced-motion fallback.
 - Domain and routing tests covering parsing, validation, execution, verification, reports, and workflow stages.
@@ -97,7 +101,7 @@ The parser, validator, executor, filters, verification, and report builder are p
 ## Project map
 
 ```text
-SpectoV/
+intentdesk/
 ├── docs/                    Product, architecture, requirements, demo, spec, plan
 ├── public/                  Static assets
 ├── src/
@@ -123,18 +127,18 @@ SpectoV/
 - Audit history stores only the workflow labels, safe details, capabilities, outcomes, and timestamps.
 - Front-end checks demonstrate product behavior; they are not a production security boundary. A real service must enforce authorization on a trusted server.
 
-## Hackathon alignment
+## Product principles
 
-WD-05 asks for intent interpretation, workflow generation, permission validation, execution against application state, result verification, failure handling, and an auditable action history. The traceability map is in [SUBMISSION.md](docs/SUBMISSION.md).
+IntentDesk focuses on the full trust loop, not just the request: interpret the goal, generate a reviewable workflow, validate permissions, execute against application state, verify the result, handle failure clearly, and keep an auditable action history.
 
-| Criterion | Weight | Where it shows |
-|---|---:|---|
-| Technical implementation | 25% | Typed parser/plan/validator/executor, independent verification, persistence, tests |
-| Innovation | 20% | A verified read-only workflow rather than a chat wrapper; denial is part of the workflow |
-| Problem solving | 20% | A real support-analyst investigation compressed into one reviewable request |
-| UX | 15% | Landing, demo access, ledger-room workspace, review states, responsive/mobile, themes |
-| Scalability | 10% | Pure domain functions, typed actions, report schema, clean extension points |
-| Presentation | 10% | Clear narrative, visible boundaries, demo script, submission docs |
+| Principle | Where it shows |
+|---|---|
+| Review before execution | Typed plan panel, capability labels, workspace delta, and cancel |
+| Least privilege | Runtime read/report allow-list; mutation requests denied and audited |
+| Independent verification | Recompute selection, omissions, duplicates, group totals, read-only integrity |
+| Honest failure | Clarification, denial, cancellation, validation failure, verification failure |
+| Durable evidence | Timestamped audit trail persisted locally and capped |
+| Product craft | Ledger-room workspace, responsive layout, themes, keyboard paths |
 
 ## Documentation
 
@@ -146,8 +150,10 @@ WD-05 asks for intent interpretation, workflow generation, permission validation
 - [Requirements and acceptance criteria](docs/REQUIREMENTS.md)
 - [Implementation guide](docs/IMPLEMENTATION_GUIDE.md)
 - [Demo script](docs/DEMO_SCRIPT.md)
-- [Submission notes](docs/SUBMISSION.md)
+- [Project notes](docs/PROJECT_NOTES.md)
 - [Research notes](docs/RESEARCH.md)
+- [Plan 2.0 and submission checklist](docs/PLAN_2.0.md)
+- [Submission assets](docs/submission/)
 
 ## Data and privacy
 
@@ -158,8 +164,8 @@ All records are synthetic and bundled. Demo access does not create an account. A
 - The parser is a deterministic supported subset, not general natural-language understanding.
 - All data and permissions are client-side; production authorization belongs on a server.
 - Audit history is local to one browser and can be cleared.
-- Deployment, the demo video, and final submission links are still to be completed.
-- A production version would need a narrow server API, tenant authorization, real payment-provider controls, retention policy, and monitoring.
+- Static deployment configuration is present; the final public redeploy and walkthrough video are still to be completed.
+- A production version would need a narrow server API, tenant authorization, real payment-provider controls, retention policy, and monitoring. None of that is claimed by this frontend-only prototype.
 
 ## License
 
