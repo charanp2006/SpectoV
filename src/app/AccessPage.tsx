@@ -24,7 +24,7 @@ function AccessPage({ theme, onThemeToggle }: AccessPageProps) {
     <main className="access-page">
       <section className="access-story">
         <header className="access-header">
-          <a className="brand marketing-brand" href="#home" aria-label="IntentDesk home">
+          <a className="brand marketing-brand" href="/" aria-label="IntentDesk home">
             <span className="brand-mark"><BrandMark size={22} /></span>
             <span className="brand-copy">
               <strong>IntentDesk</strong>
@@ -60,17 +60,21 @@ function AccessPage({ theme, onThemeToggle }: AccessPageProps) {
 
         <div className="access-story-footer">
           <span><ShieldCheck size={16} /> Synthetic records only</span>
-          <span>IntentDesk · WD-05</span>
+          <span>Read-only workspace</span>
         </div>
       </section>
 
       <section className="access-panel" aria-labelledby="access-heading">
-        <a className="access-back" href="#home">
+        <a className="access-back" href="/">
           <ArrowLeft size={16} />
           Back to overview
         </a>
 
         <div className="access-card">
+          <div className="access-logo">
+            <span className="access-logo-mark"><BrandMark size={30} /></span>
+            <span>Intent → verified</span>
+          </div>
           <p className="eyebrow">Sample profile</p>
           <h2 className="display-2" id="access-heading">Enter the payment desk.</h2>
           <p className="access-description">
@@ -87,7 +91,7 @@ function AccessPage({ theme, onThemeToggle }: AccessPageProps) {
             <span className="profile-status" aria-label="Demo profile active" />
           </div>
 
-          <a className="button button-primary access-submit" href="#workspace">
+          <a className="button button-primary access-submit" href="/workspace">
             Continue with demo access
             <ArrowRight size={17} />
           </a>
@@ -122,7 +126,7 @@ function AccessPage({ theme, onThemeToggle }: AccessPageProps) {
         </div>
 
         <p className="access-footer">
-          IntentDesk is a hackathon prototype, not a payment service.
+          IntentDesk is a read-only prototype, not a payment service.
         </p>
       </section>
     </main>

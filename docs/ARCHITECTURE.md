@@ -2,7 +2,7 @@
 
 ## Overview
 
-IntentDesk is a client-side React application with a deterministic TypeScript domain core. The demo does not depend on a model, backend, payment provider, or network request. That constraint makes the workflow repeatable and keeps the focus on WD-05 behavior: intent interpretation, workflow generation, permission validation, execution, verification, failure handling, and auditability.
+IntentDesk is a client-side React application with a deterministic TypeScript domain core. The demo does not depend on a model, backend, payment provider, or network request. That constraint makes the workflow repeatable and keeps the focus on product behavior: intent interpretation, workflow generation, permission validation, execution, verification, failure handling, and auditability.
 
 ```mermaid
 flowchart TD
@@ -38,9 +38,9 @@ src/
 │   ├── LandingPage.tsx          public product page
 │   ├── AccessPage.tsx           demo-only entry
 │   ├── Workspace.tsx            workspace orchestration and state
-│   ├── BrandMark.tsx            wordmark
+│   ├── BrandMark.tsx            static ID monogram logo
 │   ├── ErrorBoundary.tsx        render failure fallback
-│   ├── routing.ts               URL hash <-> filters/section
+│   ├── routing.ts               URL path <-> filters/section
 │   ├── storage.ts               validated audit persistence
 │   ├── theme.ts                 theme preference
 │   ├── useCountUp.ts            reduced-motion-aware figures
@@ -234,8 +234,10 @@ The report is built only from the current verified result. It includes constrain
 
 ## Persistence and routing
 
-- Filters and section are encoded in the workspace hash, e.g. `#workspace?status=Failed&date=day&section=activity`.
-- The route parser validates dates, statuses, groups, sort order, and section.
+- Public routes are clean paths: `/`, `/access`, `/workspace`, and `/activity`.
+- Filters and section are encoded in the workspace URL, e.g. `/activity?d=last-7&s=Failed&g=reason`.
+- The route parser validates dates, statuses, groups, sort order, and section. Legacy hash links are migrated to paths on first load.
+- Static hosts must rewrite unknown paths to `index.html`; `public/_redirects` and `vercel.json` provide that fallback.
 - Audit events are read from localStorage with runtime validation, capped at 60, and written on change.
 - Theme is persisted separately and applied as `document.documentElement.dataset.theme`.
 - Invalid or stale storage is ignored rather than crashing the app.
@@ -258,9 +260,10 @@ The report is built only from the current verified result. It includes constrain
 - Light/dark themes share the same token contract.
 - Mobile keeps the ledger horizontally scrollable inside its panel rather than overflowing the page.
 - Responsive breakpoints run from 1180px down to 560px, with dedicated tablet, phone, and narrow-phone layouts.
+- The identity mark is static; no logo animation is used.
 - GSAP drives the workspace entrance, plan/report transitions, and metric-card pointer tilt; Three.js draws the hero ledger plaque; Lenis smooths workspace scrolling.
-- `prefers-reduced-motion` disables GSAP timelines, pointer tilt, Lenis, count-up animation, and Three.js motion. The Three.js plaque is also hidden when WebGL is unavailable.
+- `prefers-reduced-motion` disables GSAP timelines, pointer tilt, Lenis, count-up animation, and Three.js motion. The Three.js plaque is hidden when WebGL is unavailable.
 
 ## Deployment boundary
 
-The app builds to static files. Any static host can serve it. If a production version were built, the next boundary would be a narrow server API for tenant records and report generation, with authorization and audit retention enforced server-side. Real payment-provider integration is explicitly out of scope for this submission.
+The app builds to static files. Any static host can serve it. If a production version were built, the next boundary would be a narrow server API for tenant records and report generation, with authorization and audit retention enforced server-side. Real payment-provider integration is explicitly out of scope for this prototype.

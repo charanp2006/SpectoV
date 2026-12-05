@@ -1,6 +1,6 @@
 # Build Plan — IntentDesk
 
-Status: implementation complete through polish and verification; submission packaging remains.
+Status: implementation complete through polish and verification; release packaging remains.
 
 ```mermaid
 timeline
@@ -12,14 +12,14 @@ timeline
     Workspace : Plan review : Execution : Verification
     Reporting : Audit trail : Persistence : JSON and CSV
     Design : Ledger-room visual system : Responsive UI : Themes
-    Submission : Documentation : Browser checks : Build and demo
+    Release : Documentation : Browser checks : Build and walkthrough
 ```
 
 ## Phase 0 — Discovery and scope
 
 **Status: done**
 
-- Confirm the official track, deadline, and WD-05 requirements.
+- Confirm product scope and acceptance criteria.
 - Reject real payment integration, authentication, and arbitrary agent actions.
 - Lock a deterministic, local, read/report-only demo.
 - Record the product boundary in the brief and requirements.
@@ -98,18 +98,18 @@ timeline
 
 **Exit:** desktop and mobile screenshots show a coherent product with no horizontal overflow.
 
-## Phase 7 — Verification and submission
+## Phase 7 — Verification and release
 
 **Status: in progress**
 
 - [x] Typecheck passes.
-- [x] Twelve domain/workflow tests pass.
+- [x] Fourteen domain/workflow/routing tests pass.
 - [x] Browser flows checked with Playwright: landing, access, plan, run, report, export, denial, dark mode.
 - [x] No console errors or horizontal page overflow at 1440px and 390px.
 - [x] Re-check plan/report screenshots after the latest CSS fixes.
 - [x] Confirm mobile header shows only one CTA.
 - [x] Update README and core docs.
-- [x] Add specification, plan, stack, and submission docs.
+- [x] Add specification, plan, stack, and project docs.
 - [x] Run final typecheck and tests.
 - [x] Run production build.
 - [ ] Deploy and verify from a signed-out browser.
@@ -128,7 +128,7 @@ timeline
 | Unsafe action | Read-only capability, typed allow-list, parse-time denial, runtime validation |
 | Verification is cosmetic | Independent recomputation and fail-closed result |
 | Demo depends on network | No model, backend, or external API in the core flow |
-| Submission rushed | Docs, tests, and demo path completed before deployment/video |
+| Release rushed | Docs, tests, and demo path completed before deployment/video |
 
 ## Deliberate non-work
 

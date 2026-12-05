@@ -70,7 +70,7 @@ function WorkspaceHeader({
             </span>
           </span>
           <ThemeToggle theme={theme} onToggle={onThemeToggle} />
-          <a className="desk-exit" href="#home" aria-label="Exit demo workspace">
+          <a className="desk-exit" href="/" aria-label="Exit demo workspace">
             <SignOut size={16} />
             <span>Exit</span>
           </a>

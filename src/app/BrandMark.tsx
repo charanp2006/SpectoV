@@ -12,24 +12,22 @@ function BrandMark({ size = 22 }: BrandMarkProps) {
       aria-hidden="true"
       focusable="false"
     >
-      <rect
-        x="3.25"
-        y="3.25"
-        width="17.5"
-        height="17.5"
-        rx="1.5"
+      <rect x="4.2" y="5" width="3.1" height="14" rx="0.9" fill="currentColor" />
+      <path
+        d="M11.2 5h3.2a7 7 0 0 1 0 14h-3.2z"
         fill="none"
         stroke="currentColor"
-        strokeWidth="1.2"
+        strokeWidth="3"
+        strokeLinejoin="round"
       />
       <path
-        d="M7 8h10M7 11.5h7M7 15h9"
+        d="M12.8 12.2l1.7 1.7 3.4-3.6"
         fill="none"
-        stroke="currentColor"
-        strokeWidth="1.2"
-        strokeLinecap="square"
+        stroke="var(--accent)"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
-      <rect x="16" y="13.5" width="3" height="3" fill="var(--accent)" />
     </svg>
   )
 }

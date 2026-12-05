@@ -1,8 +1,8 @@
 # Specification — IntentDesk
 
-## Track
+## Product
 
-SNH'26 Web Development, **WD-05: WebIntentOS — Intent-Based Web Navigation**. Individual entry.
+IntentDesk is a local-first, read-only payment investigation workspace. It is built as a complete, self-contained product flow.
 
 ## Problem
 
@@ -138,7 +138,7 @@ JSON and CSV are generated from the same verified report object. CSV cells are e
 - The build runs without a backend, API key, or network call.
 - The team can honestly explain what is implemented and what is not.
 
-## Out of scope for this submission
+## Out of scope for this prototype
 
 - Deployment credentials and production infrastructure.
 - A recorded demo video at the time of writing.
