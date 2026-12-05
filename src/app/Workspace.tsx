@@ -1,7 +1,6 @@
 import {
   useEffect,
   useMemo,
-  useLayoutEffect,
   useRef,
   useState,
   type FormEvent,
@@ -171,25 +170,29 @@ function Workspace({ theme, onThemeToggle, initialSection }: WorkspaceProps) {
     }
   }, [])
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     if (!initialSection) return
     setActiveSection(initialSection)
     scrollGuardUntilRef.current = Date.now() + 1300
+    if (initialSection !== 'activity') return
 
-    const target = document.getElementById(
-      initialSection === 'activity' ? 'activity-panel' : 'payments-panel',
-    )
-    if (!target) return
+    const targetId = 'activity-panel'
+    const frame = window.requestAnimationFrame(() => {
+      const target = document.getElementById(targetId)
+      if (!target) return
 
-    if (lenisRef.current) {
-      lenisRef.current.scrollTo(target, { offset: -78, immediate: true })
-      return
-    }
+      if (lenisRef.current) {
+        lenisRef.current.scrollTo(target, { offset: -78, immediate: true })
+        return
+      }
 
-    window.scrollTo({
-      top: target.getBoundingClientRect().top + window.scrollY - 78,
-      behavior: 'auto',
+      window.scrollTo({
+        top: target.getBoundingClientRect().top + window.scrollY - 78,
+        behavior: 'auto',
+      })
     })
+
+    return () => window.cancelAnimationFrame(frame)
   }, [initialSection])
 
   useEffect(() => {

@@ -6,8 +6,10 @@ Target length: 3–4 minutes, under the 5-minute submission limit. Use synthetic
 
 - [ ] Use a known starting state: landing page, light theme, 1440px or 1280px viewport.
 - [ ] Clear or frame the audit history intentionally.
-- [ ] Confirm the final build is running locally, or confirm the redeployed site and every clean route (`/`, `/access`, `/workspace`, `/activity`) signed out.
-- [ ] If the public deploy has not been refreshed, record against the local production build and say so.
+- [x] Live site verified signed out on 05 Dec 2026: `/`, `/access`, `/workspace`, and `/activity` all return 200.
+- [ ] Re-check the live routes immediately before recording.
+- [ ] If direct `/activity` opens at the top, click **Activity** in the workspace; the auto-scroll fix needs a redeploy.
+- [ ] If the public deploy has changed, record against the local production build and say so.
 - [ ] Close unrelated tabs and notifications.
 - [ ] Keep a backup recording and local build.
 - [ ] Do not type real personal, customer, or payment details.
@@ -126,7 +128,7 @@ Resize to 390px or show the mobile view. Switch theme.
 - **Why synthetic data?** To keep the demo safe, reproducible, and independent of a payment provider.
 - **What is verified?** Correct status/date rows, no omissions, unique count, reconciled groups, and unchanged payment records.
 - **What would scale?** The typed action catalog, pure domain functions, and report contract. A server API and tenant authorization would come next.
-- **What is not done?** Public redeploy verification and the walkthrough recording are still pending; real auth, provider integration, and production retention/compliance are out of scope for this frontend-only prototype.
+- **What is not done?** The walkthrough recording is still pending; real auth, provider integration, and production retention/compliance are out of scope for this frontend-only prototype.
 
 ## Do not claim
 

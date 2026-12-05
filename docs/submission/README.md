@@ -2,6 +2,14 @@
 
 **SpectoV National Hackathon · Web Development**
 
+| Field | Value |
+|---|---|
+| Project title | IntentDesk |
+| Full name | Charan P |
+| Project ID | `SNH-WD-05` (the selected problem-statement ID) |
+| Registration ID | Use the separate `SNH-XXXXX` value from the confirmation mail |
+| Track | Web Development |
+
 IntentDesk is a verified, read-only payment investigation workspace. A supported request becomes a typed, reviewable plan; the plan is validated against a read/report allow-list, applied to the real workspace state, independently verified, and recorded.
 
 ## Links
@@ -11,16 +19,17 @@ IntentDesk is a verified, read-only payment investigation workspace. A supported
 | Live app | https://intent-desk.charanp.tech/ |
 | Source | https://github.com/charanp2006/SpectoV |
 | Walkthrough video | To be added before submission |
-| Submission deck (Drive) | Upload this folder's PDF and paste the view-only Drive link into the form |
+| Submission deck (Drive) | Upload `IntentDesk-SNH26-Web-Format.pptx` and paste the view-only Drive link into the form |
 
-The public host still needs a redeploy from the current source for the clean paths (`/access`, `/workspace`, `/activity`) and current build to be live. Do not treat the deployed link as verified until every route has been opened signed out.
+Live deployment verified on 05 Dec 2026: `/`, `/access`, `/workspace`, and `/activity` return 200 and render signed out. The deployed bundle is clean. A later local fix makes direct `/activity` scroll to the audit panel; until it is redeployed, open `/workspace` and click **Activity**.
 
 ## Files
 
 | File | Purpose |
 |---|---|
-| `IntentDesk-SpectoV.pdf` | 10-slide submission deck, 16:9 |
-| `IntentDesk-SpectoV.html` | Editable deck source |
+| `IntentDesk-SNH26-Web-Format.pptx` | Official-format 6-slide submission deck, 16:9 |
+| `IntentDesk-SpectoV.pdf` | 10-slide narrative deck, 16:9; use as a preview, not the form upload |
+| `IntentDesk-SpectoV.html` | Editable source for the 10-slide narrative deck |
 | `screenshots/` | Current desktop, mobile, light/dark, workflow, report, and denial captures |
 | `../../scripts/generate-deck-pdf.py` | Rebuilds the PDF and slide previews from the HTML |
 
@@ -66,11 +75,15 @@ Expected workflow:
 - [x] Local source cleaned of old event copy.
 - [x] Static ID-monogram identity mark and favicon.
 - [x] Current screenshot set.
-- [x] 10-slide deck and rendered PDF.
+- [x] 10-slide narrative deck and rendered PDF.
+- [x] Official-format 6-slide PPTX built, validated, and visually checked.
+- [x] Deck cover includes full name and Project ID `SNH-WD-05`.
 - [x] Typecheck, 14 tests, and production build.
 - [x] SPA fallback configuration in the repository.
-- [ ] Commit, push, and update `main`.
-- [ ] Redeploy and verify every clean route signed out.
+- [x] Commit and push `Dev`.
+- [ ] Update `main` so the public source link matches the live app.
+- [x] Redeploy and verify every clean route signed out.
+- [ ] Redeploy the `/activity` auto-scroll fix and re-verify.
 - [ ] Record the walkthrough (≤5 minutes) against the final build.
 - [ ] Upload the PDF to Google Drive with view access and paste the link.
 - [ ] Add the video link and complete the submission form.
@@ -81,7 +94,7 @@ Expected workflow:
 python scripts/generate-deck-pdf.py
 ```
 
-The script writes `IntentDesk-SpectoV.pdf` beside the HTML and updates per-slide previews under `%TEMP%/opencode/intentdesk-deck`.
+The script writes `IntentDesk-SpectoV.pdf` beside the HTML and updates per-slide previews under `%TEMP%/opencode/intentdesk-deck`. The official-format PPTX is a separate 6-slide build and was validated with the `pptx` skill's office validator.
 
 ## Claims to avoid
 

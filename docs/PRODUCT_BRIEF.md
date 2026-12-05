@@ -1,6 +1,6 @@
 # Product Brief — IntentDesk
 
-Status: implemented local prototype; deployment and demo video pending.
+Status: deployed and verified prototype; demo video pending.
 
 ## One-line pitch
 

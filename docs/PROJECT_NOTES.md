@@ -84,7 +84,7 @@ See [TECH_STACK.md](TECH_STACK.md). The main dependencies are React, Vite, TypeS
 - Synthetic data only; no real provider, customer, or payment records.
 - Audit history is local to one browser and can be cleared.
 - No backend, multi-tenancy, compliance program, or production monitoring.
-- Static deployment configuration is present; the final public redeploy and walkthrough recording are still pending at the time of writing.
+- Public deployment is live and verified signed out; the walkthrough recording is still pending at the time of writing.
 
 ## Release checklist
 
@@ -96,8 +96,8 @@ See [TECH_STACK.md](TECH_STACK.md). The main dependencies are React, Vite, TypeS
 - [x] Domain, workflow, and routing tests pass.
 - [x] Final visual check after latest CSS fixes.
 - [x] Production build.
-- [ ] Deploy to a public static host with SPA fallback.
-- [ ] Verify the public link signed out.
+- [x] Deploy to a public static host with SPA fallback.
+- [x] Verify the public link signed out.
 - [ ] Record the product walkthrough with synthetic data.
 - [ ] Confirm repository access for reviewers.
 - [ ] Back up source, docs, and walkthrough.

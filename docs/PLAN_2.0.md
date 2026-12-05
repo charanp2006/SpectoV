@@ -46,18 +46,19 @@ What the project does **not** claim:
 
 ### P0 — Repository and deployment
 
-Current risk: the deployed site is stale and returns 404 for `/access`, `/workspace`, and `/activity`. The deployed bundle still contains old event copy. Local source and `dist/` are newer and clean.
+Current risk: the live site is deployed and clean, but `main` is 6 commits behind `Dev`; the public source link may not match the live app until `main` is updated. The deck, README identity updates, and the `/activity` auto-scroll fix are not committed yet.
 
 Actions:
 
-- [ ] Review the uncommitted diff and keep only submission-relevant changes.
-- [ ] Commit the current work on `Dev` with a concise message.
-- [ ] Push `Dev` and update `main` (the public default branch) after approval.
-- [ ] Confirm `vercel.json` and `public/_redirects` are deployed from the repository root.
-- [ ] Redeploy on Vercel with build command `npm run build` and output directory `dist`.
-- [ ] Verify `/`, `/access`, `/workspace`, `/activity`, and direct refreshes signed out.
-- [ ] Confirm the deployed bundle no longer contains `SNH`, `WD-05`, or `hackathon`.
-- [ ] Record the final live URL in README, deck, and submission notes.
+- [x] Commit and push the source build to `Dev` (`b9cc332`).
+- [ ] Commit the deck, README, and `/activity` scroll updates, then push `Dev`.
+- [ ] Update `main` (the public default branch) after approval.
+- [x] Confirm `vercel.json` and `public/_redirects` are deployed from the repository root.
+- [x] Redeploy on Vercel with build command `npm run build` and output directory `dist`.
+- [x] Verify `/`, `/access`, `/workspace`, and `/activity` return 200 signed out.
+- [ ] Redeploy the `/activity` auto-scroll fix and confirm the deployed bundle matches local `dist`.
+- [x] Confirm the deployed bundle no longer contains `SNH`, `WD-05`, `hackathon`, `lottie`, or `WebIntentOS`.
+- [x] Record the final live URL in README, deck, and submission notes.
 
 Definition of done: a signed-out browser can open every route directly, reload it, and see the current clean build.
 
@@ -82,6 +83,7 @@ Deck rules:
 - Show the actual architecture: browser UI → deterministic domain core → bundled data/localStorage.
 - Mention the current verification evidence: typecheck, 14 tests, production build.
 - Include the live URL, GitHub URL, and demo video placeholder/URL.
+- Include the full name and Project ID `SNH-WD-05` on the cover.
 
 Deliverables:
 
@@ -130,13 +132,13 @@ Recording rules: clean browser profile, light theme first, 1440px viewport, synt
 
 ### P4 — Documentation and QA
 
-- [x] README: UI-only scope and submission doc links; final live URL is recorded after redeploy.
+- [x] README: UI-only scope, live URL, and submission doc links.
 - [x] Architecture: explicit client-only boundary; future server API is deferred.
 - [x] Requirements: acceptance criteria and current test count.
 - [x] Project notes: capability map and submission traceability.
-- [x] Demo script: current access flow and route checks; final live URL is recorded after redeploy.
-- [x] Submission README: asset index, local verification, checklist answers, pending upload links.
-- [ ] Remove “deployment still pending” once the redeploy is verified.
+- [x] Demo script: current access flow and verified live route checks.
+- [x] Submission README: asset index, identity fields, local verification, checklist answers.
+- [x] Remove “deployment still pending” once the redeploy was verified.
 - [x] Run `npm run typecheck`, `npm test`, and `npm run build`.
 - [x] Attempt `npm run lint`; blocked by Windows Application Control on the native oxlint binding.
 - [x] Visual QA: landing, access, workspace, activity, light/dark, desktop/mobile.
@@ -158,14 +160,14 @@ Recording rules: clean browser profile, light theme first, 1440px viewport, synt
 
 ## 6. Acceptance criteria
 
-- [ ] Public site opens signed out and every route reloads successfully.
-- [ ] Current deployed bundle matches the current source.
-- [ ] README, deck, and video agree on scope and links.
-- [ ] Deck contains the official sections in order.
+- [x] Public site opens signed out and every route reloads successfully.
+- [ ] Current deployed bundle matches the latest local production bundle (`/activity` scroll fix pending redeploy).
+- [x] README, deck, and video agree on scope and links.
+- [x] Deck contains the official sections in order.
 - [ ] Video is under 5 minutes and shows the actual deployed app.
-- [ ] Logo works at 16–24px and is static.
-- [ ] No banned event copy remains in source or deployed assets.
-- [ ] Typecheck, tests, and build pass; lint issue is documented if still blocked.
+- [x] Logo works at 16–24px and is static.
+- [x] No banned event copy remains in source or deployed assets.
+- [x] Typecheck, tests, and build pass; lint issue is documented if still blocked.
 
 ## 7. Deferred backend decision
 
@@ -230,6 +232,8 @@ Decision gate: approved by the project owner after the submission. Until then, t
 - `npm run build`: pass.
 - `npm run lint`: blocked by the local Windows Application Control policy on the native oxlint binding.
 - Local source: no `fetch`, `axios`, `XMLHttpRequest`, `WebSocket`, `EventSource`, or API-key usage.
-- Live site: root responds; deep routes currently fail until redeploy.
-- Submission deck: 10 pages, PDF rendered and slide-QA'd.
+- Live site: `/`, `/access`, `/workspace`, and `/activity` return 200 and render signed out.
+- Live bundle: clean, but the local `/activity` scroll fix still needs a redeploy.
+- Local build: `/workspace` opens at the top; `/activity` scrolls to the audit panel.
+- Submission deck: 10 pages, PDF rendered and slide-QA'd; cover includes full name and Project ID `SNH-WD-05`.
 - Submission assets: deck, PDF, screenshots, and asset README are present; Drive and video links are pending.

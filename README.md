@@ -164,7 +164,7 @@ All records are synthetic and bundled. Demo access does not create an account. A
 - The parser is a deterministic supported subset, not general natural-language understanding.
 - All data and permissions are client-side; production authorization belongs on a server.
 - Audit history is local to one browser and can be cleared.
-- Static deployment configuration is present; the final public redeploy and walkthrough video are still to be completed.
+- The public site is deployed and verified signed out; the walkthrough video is still to be recorded.
 - A production version would need a narrow server API, tenant authorization, real payment-provider controls, retention policy, and monitoring. None of that is claimed by this frontend-only prototype.
 
 ## License
