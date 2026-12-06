@@ -14,8 +14,15 @@
 | GSAP | 3.15 | Workspace entrance, panel transitions, pointer tilt | Small, deterministic presentation timeline with reduced-motion guards |
 | Three.js | 0.187 | Ledger plaque on the workspace hero | Lightweight WebGL scene, dynamically imported only inside the workspace |
 | Lenis | 1.3 | Smooth workspace scrolling and section navigation | Optional motion enhancement; disabled for reduced motion |
+| Node.js | 25 | Local API runtime | Built-in `node:sqlite`, ESM, and modern test tooling |
+| Express | 5.1 | HTTP API | Small typed route surface for read-only payments, workflow, report, and audit calls |
+| zod | 4.1 | Request validation | Runtime validation for parameters and workflow bodies |
+| helmet / cors / express-rate-limit | 8 / 2.8 / 8 | API hardening | Safe headers, configured CORS origin, and a 240 req/min limit |
+| node:sqlite | built-in | Payments and audit store | No native database dependency or external database service |
 
-No backend, database, model API, payment SDK, state-management library, or CSS framework is used. GSAP, Three.js, and Lenis affect presentation only and never participate in parsing, validation, execution, or reporting.
+No model API, authentication service, payment SDK, state-management library, or CSS
+framework is used. GSAP, Three.js, and Lenis affect presentation only and never
+participate in parsing, validation, execution, or reporting.
 
 ## Styling
 
@@ -50,27 +57,36 @@ Fonts are bundled locally through Fontsource. No Google Fonts request is require
 | `src/features/payments/filterPayments.ts` | Shared filtering, grouping, verification, and view checks |
 | `src/features/payments/buildReport.ts` | Verified report object plus JSON/CSV serialization |
 | `src/data/payments.ts` | 34 synthetic payment records and stable demo snapshot |
-| `src/app/storage.ts` | Versioned, validated audit persistence |
+| `src/app/storage.ts` | Versioned, validated audit cache |
 | `src/app/routing.ts` | Workspace path and query encoding, parsing, and section routing |
+| `src/lib/api.ts` | Typed API client, session header, health status, offline fallback |
 | `src/lib/download.ts` | File download and clipboard helpers |
 | `src/lib/format.ts` | Currency, number, time, percent, and initials formatting |
+| `spectov-backend/src/http/` | Express app, routers, zod schemas, error handling (separate repository) |
+| `spectov-backend/src/services/` | Payment queries, workflow execution, audit persistence |
+| `spectov-backend/src/db/` | SQLite schema, seed, and reset |
 
 ## Data flow
 
 ```mermaid
 flowchart LR
-    A[Request] --> B[parseIntent]
+    A[Request] --> B[parseIntent / API]
     B --> C[buildPlan]
     C --> D[validatePlan]
     D --> E[Review]
-    E --> F[executePlan]
+    E --> F[executePlan / API]
     F --> G[filterPayments and verify]
     G --> H[buildReport]
     H --> I[JSON or CSV download]
-    G --> J[Audit event persisted]
+    G --> J[(SQLite audit event)]
+    F -. API offline .-> K[Bundled fallback ledger]
+    K --> G
 ```
 
-All domain functions are synchronous and deterministic. The UI may animate counts, but those animations do not affect the result.
+All domain functions are synchronous and deterministic. The API wraps them with HTTP
+validation and SQLite reads/writes; the browser uses the same functions against
+bundled records when the API is unavailable. The UI may animate counts, but those
+animations do not affect the result.
 
 ## Testing
 
@@ -89,13 +105,22 @@ All domain functions are synchronous and deterministic. The UI may animate count
 - routing round-trip;
 - workflow stage progression and aggregate consistency.
 
-Run:
+Run frontend tests:
 
 ```bash
 npm test
 ```
 
-Browser verification was performed separately with Python Playwright 1.65.3 driving the installed Chrome. That tooling is not a project dependency.
+The API has 9 integration tests covering health, filtering, parsing, execution,
+report preview, audit reads, session scoping, and read-only enforcement:
+
+```bash
+cd ../spectov-backend
+npm test
+```
+
+Browser verification was performed separately with Python Playwright 1.65.3 driving the
+installed Chrome, with the API online and stopped. That tooling is not a project dependency.
 
 ## Build and deployment
 
@@ -108,7 +133,10 @@ npm run build     # static production bundle in dist/
 npm run preview   # preview the built bundle
 ```
 
-The production artifact is static and can be hosted on any static host. There are no runtime environment variables or secrets.
+The frontend artifact is static and can be hosted on any static host with an SPA rewrite.
+Set `VITE_API_BASE_URL` at build time to connect the API. The API runs on Node 22.5+
+with `PORT`, `HOST`, `DATABASE_PATH`, `CORS_ORIGIN`, and `LOG_LEVEL`, or through the
+included Dockerfile. There are no model, auth, or payment-provider secrets.
 
 ## Third-party disclosure
 
@@ -127,6 +155,8 @@ The production artifact is static and can be hosted on any static host. There ar
 | EB Garamond | SIL Open Font License 1.1 | Display type |
 | Instrument Sans | SIL Open Font License 1.1 | UI type |
 | IBM Plex Mono | SIL Open Font License 1.1 | Figure type |
+| Express, zod, helmet, cors, express-rate-limit | MIT | Local API runtime and hardening |
+| Node.js `node:sqlite` | MIT | SQLite access without native dependencies |
 | Unslop design guidance (Damir Sokolovsky) | CC BY 4.0 | Design-direction guidance; no copied implementation |
 
 ## Browser support

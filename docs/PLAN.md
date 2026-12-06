@@ -81,7 +81,7 @@ timeline
 - Build the report preview from verified visible rows.
 - Add JSON and CSV export with explicit confirmation.
 - Add timestamped audit events for success, denial, cancellation, and failure.
-- Persist the audit trail in localStorage with validation and a cap.
+- Persist the audit trail in SQLite through the local API, with a validated browser cache and a cap.
 - Add URL-encoded filter/section routing and theme persistence.
 
 **Exit:** reload keeps the workspace section and audit trail; export is confirmation-gated.
@@ -98,13 +98,26 @@ timeline
 
 **Exit:** desktop and mobile screenshots show a coherent product with no horizontal overflow.
 
-## Phase 7 — Verification and release
+## Phase 7 — Local API
+
+**Status: done**
+
+- Build the Express 5 + `node:sqlite` read-only API with typed routes.
+- Serve 34 synthetic payments and session audit events.
+- Enforce the read/report allow-list server-side and snapshot payments before/after execution.
+- Add the typed frontend client with health status and automatic bundled fallback.
+- Add API tests and Docker packaging.
+
+**Exit:** browser E2E passes with **API connected** and **Local fallback**.
+
+## Phase 8 — Verification and release
 
 **Status: in progress**
 
-- [x] Typecheck passes.
+- [x] Frontend typecheck passes.
 - [x] Fourteen domain/workflow/routing tests pass.
-- [x] Browser flows checked with Playwright: landing, access, plan, run, report, export, denial, dark mode.
+- [x] API typecheck passes and nine integration tests pass.
+- [x] Browser flows checked with Playwright: landing, access, plan, run, report, export, denial, dark mode, API online and offline.
 - [x] No console errors or horizontal page overflow at 1440px and 390px.
 - [x] Re-check plan/report screenshots after the latest CSS fixes.
 - [x] Confirm mobile header shows only one CTA.
@@ -127,15 +140,15 @@ timeline
 | Parser overreaches | Small grammar, assumptions surfaced, clarification on uncertainty |
 | Unsafe action | Read-only capability, typed allow-list, parse-time denial, runtime validation |
 | Verification is cosmetic | Independent recomputation and fail-closed result |
-| Demo depends on network | No model, backend, or external API in the core flow |
+| Demo depends on network | Local API is primary, but the bundled fallback completes the same workflow offline |
 | Release rushed | Docs, tests, and demo path completed before deployment/video |
 
 ## Deliberate non-work
 
 - No LLM integration.
-- No backend.
-- No real auth.
+- No real auth, tenant authorization, or production hardening.
 - No payment provider.
 - No multi-tenant data.
+- No write endpoint for payment records.
 - No arbitrary workflow execution.
 - No claims about real-world security or compliance.

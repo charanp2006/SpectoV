@@ -1,65 +1,77 @@
 # IntentDesk — Plan 2.0
 
-Status: active
-Updated: 2026-12-04
+Status: active, backend implemented
+Updated: 2026-12-06
 Deadline: submit by 2026-12-05 (user target)
 
 ## 1. Decision
 
-IntentDesk is submitted in the **Web Development** track as a **frontend-only web application**.
+IntentDesk is submitted in the **Web Development** track as a verified, read-only
+payment investigation workspace with a **local Express + SQLite API** and a bundled
+offline fallback.
 
-The published track definition explicitly includes frontend applications, SaaS platforms, web-based tools, portals, and developer platforms. A backend is therefore optional, not a track requirement. IntentDesk stays honest about its scope: the parser, plan builder, validator, executor, verifier, report builder, and audit trail run in the browser against bundled synthetic data.
+The backend was approved and implemented after the frontend-only checkpoint. The parser,
+plan builder, validator, executor, verifier, report builder, and audit contract stay
+deterministic. The API is the primary data and audit source; the browser repeats the same
+domain calls against bundled synthetic records when the API is unavailable.
 
-**No backend will be implemented until the trade-off is discussed and approved.** The backend workstream is deferred. Section 7 records the decision and the minimum shape a future backend would take.
+What did **not** change:
+
+- No payment provider, model call, API key, authentication service, or real customer data.
+- No endpoint mutates a payment record; audit events are the only writes.
+- The public static build is still usable if no API URL is configured.
 
 ## 2. Submission outcome
 
 The submission package must contain:
 
 1. A public, working deployed application with SPA routes.
-2. A public GitHub repository containing the deployed source.
+2. A public GitHub repository for the deployed frontend and a separate public repository for the API source.
 3. A slide deck (PPTX and/or PDF) in the official format.
 4. A demo video of no more than 5 minutes.
 5. The submission form fields, including Registration ID and Project ID.
 
-The official form does not require a live-demo field, but the live URL belongs in the deck, the video description, and the repository README.
+The official form does not require a live-demo field, but the live URL belongs in the deck,
+the video description, and the repository README.
 
-## 3. Why frontend-only is valid
+## 3. Why the full-stack build is valid
 
 | Official Web Development scope | IntentDesk evidence |
 |---|---|
 | Frontend application | React 19 + TypeScript + Vite; responsive landing, access, workspace, activity views |
 | Web-based tool | A payment investigation tool that turns a request into a reviewable workflow |
-| SaaS platform shape | Demo profile, workspace state, persisted audit history, report export |
-| Developer-platform thinking | Typed action catalog, runtime allow-list, pure domain core, verification contract |
-| Full-stack optionality | The domain boundary is explicit; a future server API can sit behind it without rewriting the UI |
+| SaaS platform shape | Demo profile, workspace state, SQLite audit history, report export |
+| Developer-platform thinking | Typed action catalog, runtime allow-list, shared domain core, verification contract |
+| Full-stack implementation | Express 5 API, zod validation, SQLite payments and session audit events, Dockerfile |
 
 What the project does **not** claim:
 
 - Real payment-provider integration.
-- Authentication or user accounts.
-- Backend authorization or multi-tenancy.
-- Production compliance, retention, or monitoring.
+- Production authentication, tenant isolation, or authorization.
+- Production compliance, retention, monitoring, or deployment hardening.
 - General natural-language understanding.
 
 ## 4. Workstreams
 
 ### P0 — Repository and deployment
 
-Current risk: the deployed site is stale and returns 404 for `/access`, `/workspace`, and `/activity`. The deployed bundle still contains old event copy. Local source and `dist/` are newer and clean.
+Current risk: the public frontend and API deployment states must be verified together before
+submission. The public source link must match the submitted branch.
 
 Actions:
 
-- [ ] Review the uncommitted diff and keep only submission-relevant changes.
-- [ ] Commit the current work on `Dev` with a concise message.
-- [ ] Push `Dev` and update `main` (the public default branch) after approval.
-- [ ] Confirm `vercel.json` and `public/_redirects` are deployed from the repository root.
-- [ ] Redeploy on Vercel with build command `npm run build` and output directory `dist`.
-- [ ] Verify `/`, `/access`, `/workspace`, `/activity`, and direct refreshes signed out.
-- [ ] Confirm the deployed bundle no longer contains `SNH`, `WD-05`, or `hackathon`.
-- [ ] Record the final live URL in README, deck, and submission notes.
+- [x] Implement the local API under `../spectov-backend`.
+- [x] Integrate the frontend API client with automatic offline fallback.
+- [x] Confirm `vercel.json` and `public/_redirects` support direct frontend routes.
+- [x] Verify `/`, `/access`, `/workspace`, and `/activity` return 200 signed out.
+- [ ] Publish the companion API repository and add its public URL to the submission.
+- [ ] Confirm the public frontend branch contains the deck and doc updates.
+- [ ] Redeploy the `/activity` auto-scroll fix and confirm the deployed bundle matches local `dist`.
+- [ ] Deploy the API, set `VITE_API_BASE_URL`, and verify **API connected** publicly, or keep the fallback-scope statement.
+- [x] Record the live URL in README, deck, and submission notes.
 
-Definition of done: a signed-out browser can open every route directly, reload it, and see the current clean build.
+Definition of done: a signed-out browser can open every route directly, reload it, and see
+the current clean build; the API status claim in the form matches reality.
 
 ### P1 — Submission deck
 
@@ -78,19 +90,21 @@ Deck rules:
 - One message per slide; no text-only slides.
 - Use the IntentDesk palette: ink `#211c16`, paper `#f3efe6`, accent `#a63a2a`, plus the dark-theme accent `#de6a55`.
 - Use current product screenshots, not mockups of features that do not exist.
-- State **“None by design”** for backend, database, API, and auth fields.
-- Show the actual architecture: browser UI → deterministic domain core → bundled data/localStorage.
-- Mention the current verification evidence: typecheck, 14 tests, production build.
+- State the real stack: React UI → typed API client → Express read-only API → SQLite, with bundled fallback.
+- Mention verification evidence: 14 frontend tests, 9 API tests, both builds, browser E2E online and offline.
 - Include the live URL, GitHub URL, and demo video placeholder/URL.
+- Include the full name and Project ID `SNH-WD-05` on the cover.
 
 Deliverables:
 
-- [x] `docs/submission/IntentDesk-SpectoV.html` (source).
-- [x] `docs/submission/IntentDesk-SpectoV.pdf` (submission copy).
-- [x] `docs/submission/README.md` with the asset index; Google Drive and video links are added once uploaded.
-- [x] Final slide QA pass on the rendered PDF and previews.
+- [x] `docs/submission/IntentDesk-SNH26-Web-Format.pptx` (official 6-slide format).
+- [x] `docs/submission/IntentDesk-SpectoV.html` (narrative source).
+- [x] `docs/submission/IntentDesk-SpectoV.pdf` (submission preview).
+- [x] `docs/submission/README.md` with the asset index, field values, and links.
+- [x] Final slide QA pass on the rendered PPTX and PDF.
 
-Definition of done: the PDF opens cleanly, every slide is legible at 100%, and the checklist honestly describes the implementation.
+Definition of done: the PPTX opens cleanly, every slide is legible at 100%, and the
+checklist honestly describes the local API and production limits.
 
 ### P2 — Logo
 
@@ -126,18 +140,23 @@ Target: 3:30–4:30, under the 5-minute limit.
 - 2:50–3:20 architecture and honest limits.
 - 3:20–3:40 close.
 
-Recording rules: clean browser profile, light theme first, 1440px viewport, synthetic records only, say “synthetic” aloud, show the live URL.
+Recording rules: start the API and reset the seed, clean browser profile, light theme first,
+1440px viewport, synthetic records only, say “synthetic” aloud, show the live URL.
 
 ### P4 — Documentation and QA
 
-- [x] README: UI-only scope and submission doc links; final live URL is recorded after redeploy.
-- [x] Architecture: explicit client-only boundary; future server API is deferred.
-- [x] Requirements: acceptance criteria and current test count.
+- [x] README: full-stack scope, local API setup, fallback, live URL, and submission links.
+- [x] Architecture: React UI → API client → Express → SQLite with offline fallback.
+- [x] Requirements: acceptance criteria include API read-only enforcement.
 - [x] Project notes: capability map and submission traceability.
-- [x] Demo script: current access flow and route checks; final live URL is recorded after redeploy.
-- [x] Submission README: asset index, local verification, checklist answers, pending upload links.
-- [ ] Remove “deployment still pending” once the redeploy is verified.
-- [x] Run `npm run typecheck`, `npm test`, and `npm run build`.
+- [x] Demo script: API-online and API-offline paths.
+- [x] Submission README: asset index, identity fields, form values, local verification.
+- [x] Official PPTX updated with backend, database, API, and auth answers.
+- [x] Narrative deck updated and PDF regenerated.
+- [x] Screenshots refreshed with **API connected** and SQLite audit copy.
+- [x] Frontend typecheck, 14 tests, build.
+- [x] API typecheck, 9 tests, build.
+- [x] Browser E2E with API online and stopped.
 - [x] Attempt `npm run lint`; blocked by Windows Application Control on the native oxlint binding.
 - [x] Visual QA: landing, access, workspace, activity, light/dark, desktop/mobile.
 
@@ -145,91 +164,88 @@ Recording rules: clean browser profile, light theme first, 1440px viewport, synt
 
 | Official field | IntentDesk answer |
 |---|---|
-| Frontend | React 19, TypeScript, Vite, CSS, GSAP, Three.js, Lenis |
-| Backend | None by design |
-| Database | None; bundled synthetic dataset and localStorage audit history |
-| APIs | None; no external network calls in the core demo |
-| Authentication | None; demo-only access, no credentials collected |
-| Hosting | Vercel static deployment with SPA rewrites |
-| Architecture | Browser UI → typed domain core → local state |
-| Performance | Static bundle, lazy-loaded 3D accent, reduced-motion support |
-| Libraries | React, Phosphor Icons, GSAP, Three.js, Lenis, Fontsource |
-| Testing | Typecheck, Vitest domain/routing tests, production build |
+| Frontend | React 19.3, TypeScript 7.0, Vite 8.4, CSS, GSAP, Three.js, Lenis |
+| Backend | Node.js 25, Express 5, TypeScript, zod 4, helmet, CORS, rate limiting |
+| Database | SQLite via `node:sqlite`; 34 synthetic payments and session audit events |
+| APIs | Local read-only REST API for payments, parsing, workflows, reports, and audit; no third-party runtime API |
+| Authentication | None; demo-only access, no credentials collected, session header scopes audit |
+| Hosting | Vercel static frontend with SPA rewrites; API on Node or via Dockerfile |
+| Architecture | React UI → typed API client → Express read-only API → SQLite, with bundled fallback |
+| Performance | Static bundle, lazy 3D accent, reduced-motion support, 240 req/min API limit |
+| Libraries | React, Phosphor Icons, GSAP, Three.js, Lenis, Express, zod, node:sqlite, Vitest |
+| Testing | Frontend typecheck + 14 tests + build; API typecheck + 9 tests + build; browser E2E |
 
 ## 6. Acceptance criteria
 
-- [ ] Public site opens signed out and every route reloads successfully.
-- [ ] Current deployed bundle matches the current source.
-- [ ] README, deck, and video agree on scope and links.
-- [ ] Deck contains the official sections in order.
+- [x] Public site opens signed out and every route reloads successfully.
+- [ ] Current deployed bundle matches the latest local production bundle (`/activity` scroll fix pending redeploy).
+- [x] README, decks, and video script agree on the verified read-only scope.
+- [x] Official deck contains the required sections in order.
+- [x] Local API primary path and offline fallback both verified.
+- [x] Frontend and API checks pass; lint issue is documented.
 - [ ] Video is under 5 minutes and shows the actual deployed app.
-- [ ] Logo works at 16–24px and is static.
-- [ ] No banned event copy remains in source or deployed assets.
-- [ ] Typecheck, tests, and build pass; lint issue is documented if still blocked.
+- [x] Logo works at 16–24px and is static.
+- [x] No banned event copy remains in source or deployed assets.
 
-## 7. Deferred backend decision
+## 7. Deferred production work
 
-Do **not** start a backend now.
+Do **not** add a model or real payment provider before submission. The remaining work is
+production hardening, not another feature branch:
 
-A future backend is only worth discussing if the goal changes from “credible hackathon prototype” to “production-shaped service”. If that happens, the minimum scope is:
+1. **Production authorization**
+   - Replace demo access with real sessions, roles, and tenant claims.
+   - Enforce tenant isolation on every API read and audit query.
 
-1. **Read-only investigation API**
-   - Serve synthetic or seeded payment records.
-   - Accept the existing typed plan contract.
-   - Enforce the read/report allow-list server-side.
-   - Return the same verification checks and report payload.
+2. **Payment-provider sandbox**
+   - Add provider credentials only after a concrete integration decision.
+   - Keep every mutation outside the IntentDesk read/report capability.
 
-2. **Authentication**
-   - Replace demo access with a real session.
-   - Add tenant and role claims.
-   - Keep the client-side demo path behind a feature flag.
+3. **Retention and monitoring**
+   - Define audit retention and deletion policy.
+   - Add structured logs, metrics, alerting, and a failure runbook.
 
-3. **Persistence**
-   - Store audit events server-side.
-   - Add retention and deletion policy.
-   - Keep local storage as an offline cache, not the source of truth.
+4. **Deployment hardening**
+   - Pin CORS origins, secret management, database backups, and migrations.
+   - Run load and abuse tests against the rate limit.
 
-4. **Deployment and security**
-   - Separate API origin, CORS policy, rate limits, request validation, logging.
-   - Add provider sandbox credentials only after a payment-provider decision.
-   - Add monitoring and a failure runbook.
-
-5. **Cost and time**
-   - This is post-submission work. It is not on the critical path for the deadline.
-
-Decision gate: approved by the project owner after the submission. Until then, the backend column in every document says **None by design**.
+Decision gate: complete only after submission. Until then, the backend column says the
+local read-only API, and the auth/provider columns stay honest.
 
 ## 8. Order of execution
 
-1. Write Plan 2.0 and align docs.
-2. Implement the static mark and favicon.
-3. Apply the static mark across app surfaces and the favicon.
-4. Build and run visual QA.
-5. Capture screenshots for the deck.
-6. Build the deck and export the PDF.
-7. Update the demo script and submission notes.
-8. Verify the repository state; ask for commit/push/redeploy approval.
-9. Final signed-out deployment check.
-10. Submit.
+1. Update docs, official PPTX, narrative PDF, screenshots, and form values.
+2. Run frontend and API checks.
+3. Commit and push the submission branch.
+4. Deploy or verify the frontend and API states.
+5. Record the demo against the final build.
+6. Upload the deck and video; paste the links into the form.
+7. Submit.
 
 ## 9. Risks
 
 | Risk | Impact | Mitigation |
 |---|---|---|
 | Deployed site stays stale | Judges see old copy and 404s | Redeploy from repo root; verify every route signed out |
-| Repo default branch lacks current work | Source link does not match demo | Push current branch and update `main` |
-| Backend fields look incomplete | Lower scalability score | Explain “None by design” and show a credible deferred plan |
-| Logo mark is unclear at small sizes | Weak identity in the nav and favicon | Static ID monogram tested at 16–24px on light and dark surfaces |
+| Frontend deployed without API | Header says Local fallback | Either deploy the API and set `VITE_API_BASE_URL`, or state the fallback scope honestly |
+| Form claims a live API that is not public | Credibility loss | Verify `/api/health` publicly before ticking that box |
+| Backend fields look unsupported | Lower scalability score | Publish the companion repository with its tests, endpoints, Dockerfile, and SQLite schema |
 | Deck/video drift from actual app | Credibility loss | Capture screenshots and record from the deployed URL |
 | Lint unavailable | Unverified style claims | Document the Windows Application Control block; do not claim it passes |
 
 ## 10. Current evidence
 
-- `npm run typecheck`: pass.
-- `npm test`: 14/14 pass.
-- `npm run build`: pass.
-- `npm run lint`: blocked by the local Windows Application Control policy on the native oxlint binding.
-- Local source: no `fetch`, `axios`, `XMLHttpRequest`, `WebSocket`, `EventSource`, or API-key usage.
-- Live site: root responds; deep routes currently fail until redeploy.
-- Submission deck: 10 pages, PDF rendered and slide-QA'd.
-- Submission assets: deck, PDF, screenshots, and asset README are present; Drive and video links are pending.
+- Frontend `npm run typecheck`: pass.
+- Frontend `npm test`: 14/14 pass.
+- Frontend `npm run build`: pass.
+- Frontend `npm run lint`: blocked by the local Windows Application Control policy on the native oxlint binding.
+- API `npm run typecheck`: pass.
+- API `npm test`: 9/9 pass.
+- API `npm run build`: pass.
+- API `npm run db:reset`: passes and restores 34 date-relative synthetic payments.
+- Browser E2E online: **API connected**, plan → run → **API verified**, 5/5 checks.
+- Browser E2E offline: **Local fallback**, local workflow completes.
+- Live site: `/`, `/access`, `/workspace`, and `/activity` return 200 and render signed out.
+- Local `/activity` auto-scroll is fixed; the public redeploy is pending.
+- Official deck: 6 slides, backend architecture and checklist updated, visually checked.
+- Narrative deck: 10 slides, PDF regenerated, previews checked.
+- Submission assets: deck, PDF, screenshots, and asset README are present; the companion API repository URL, Drive link, and video link are pending.

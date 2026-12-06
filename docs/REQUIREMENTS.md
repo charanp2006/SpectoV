@@ -88,16 +88,24 @@ The workspace is usable on desktop and narrow screens without page overflow.
 
 **Acceptance:** the ledger scrolls inside its panel on mobile; the header CTA is unambiguous; focus is visible; keyboard users can reach the request, plan, run, cancel, and navigation controls. Shortcuts are documented in the UI.
 
+### FR-15 — Local read-only API
+
+The workspace uses a local Express + SQLite API for payments, parsing, workflow execution, reports, and session audit.
+
+**Acceptance:** the API rejects mutation actions, never writes a payment record, validates request bodies, returns the same report shape as the fallback, and the browser shows **API connected**. If the API is unavailable or `/api/health` fails, the browser shows **Local fallback** and completes the workflow from bundled records.
+
 ## Non-functional requirements
 
-- TypeScript strict mode.
-- Deterministic core demo with no backend, model, API key, or network dependency.
+- TypeScript strict mode in the frontend and API.
+- Deterministic core demo with no model, API key, or third-party runtime dependency.
+- The local API is the primary path; the bundled dataset is an automatic offline fallback.
 - Synthetic data only; no secrets or real customer/payment data.
 - Clear empty, success, denied, cancelled, failed, and verification-failure states.
 - No arbitrary code execution or unrestricted generated actions.
 - Readable type scale and contrast in both themes.
 - Reduced-motion support.
-- Local persistence must not crash on malformed storage.
+- Browser persistence must not crash on malformed storage.
+- The API must keep payment records read-only; only session audit events are written.
 - Report output must be generated from verified data only.
 - The app must remain explainable without claiming unsupported integrations.
 
@@ -118,34 +126,41 @@ The workspace is usable on desktop and narrow screens without page overflow.
 - routing round-trip;
 - workflow stage progression and aggregate reconciliation.
 
+API tests cover health, payment filters, parse validation, read-only execution, reports, audit scoping, and mutation denial.
+
 Verified locally:
 
 ```text
-npm run typecheck  → pass
-npm test           → 14/14 pass
+frontend npm run typecheck  → pass
+frontend npm test           → 14/14 pass
+frontend npm run build      → pass
+api npm run typecheck       → pass
+api npm test                → 9/9 pass
+api npm run build           → pass
 ```
 
-Browser checks covered landing, access, workspace, plan, execution, report, export, denial, dark mode, and 390px mobile layout. No console errors or horizontal page overflow were observed.
+Browser checks covered landing, access, workspace, plan, execution, report, export, denial, dark mode, 390px mobile layout, API-online, and API-offline fallback. No console errors or horizontal page overflow were observed.
 
 ## Project deliverables
 
-- [x] Working local web app.
-- [x] Public source repository.
+- [x] Working local frontend and API.
+- [x] Public frontend source repository.
+- [ ] Public companion API repository (URL pending publication).
 - [x] README with setup, features, architecture, and limitations.
 - [x] Problem/solution description.
 - [x] Architecture and workflow documentation.
 - [x] Technology stack and third-party disclosure.
 - [x] Demo script.
-- [ ] Deployed public URL.
+- [x] Deployed public frontend URL.
+- [x] Final signed-out link verification.
 - [ ] Recorded demo video.
-- [ ] Final signed-out link verification.
 - [ ] Backups of project and release assets.
 
 ## Out of scope
 
 - Real authentication or account creation.
 - Real payment-provider integration.
-- Server-side authorization.
+- Production server-side authorization or tenant isolation.
 - Multi-tenant data.
 - Production compliance or monitoring claims.
 - General-purpose conversational AI.

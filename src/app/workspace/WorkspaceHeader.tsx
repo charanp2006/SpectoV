@@ -7,9 +7,12 @@ import ThemeToggle, { type Theme } from '../ThemeToggle'
 import BrandMark from '../BrandMark'
 import type { WorkspaceSection } from '../routing'
 
+type BackendStatus = 'connecting' | 'online' | 'offline'
+
 interface WorkspaceHeaderProps {
   theme: Theme
   activeSection: WorkspaceSection
+  backendStatus: BackendStatus
   onThemeToggle: () => void
   onNavigate: (section: WorkspaceSection) => void
 }
@@ -17,9 +20,16 @@ interface WorkspaceHeaderProps {
 function WorkspaceHeader({
   theme,
   activeSection,
+  backendStatus,
   onThemeToggle,
   onNavigate,
 }: WorkspaceHeaderProps) {
+  const statusLabel =
+    backendStatus === 'online'
+      ? 'API connected'
+      : backendStatus === 'connecting'
+        ? 'Connecting API'
+        : 'Local fallback'
   return (
     <header className="topbar desk-bar">
       <div className="desk-bar-inner">
@@ -58,9 +68,9 @@ function WorkspaceHeader({
         </nav>
 
         <div className="desk-bar-actions">
-          <span className="desk-status">
+          <span className={`desk-status desk-status-${backendStatus}`} title={`${statusLabel} · synthetic SQLite ledger`}>
             <span className="desk-status-dot" aria-hidden="true" />
-            Synthetic ledger
+            {statusLabel}
           </span>
           <span className="desk-profile">
             <span className="avatar" aria-hidden="true">AM</span>

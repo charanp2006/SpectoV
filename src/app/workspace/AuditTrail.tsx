@@ -105,7 +105,7 @@ function AuditTrail({ events, onClear }: AuditTrailProps) {
       )}
 
       <p className="log-note">
-        History is stored in this browser only. It is capped at 60 events.
+        History is stored in this browser and the local API session. It is capped at 60 events.
       </p>
     </section>
   )
