@@ -6,7 +6,7 @@ Scope: competitor and user-value landscape for the IntentDesk “intent-based we
 
 - Does the same idea already exist? **Parts of it do, and mature products cover most of the value proposition.** No product found is an exact clone of this specific combination (natural-language goal → typed plan → plan review → deterministic execution against the *same app's* filters → verification → audit trail, on synthetic payment data). However, Stripe's own AI surfaces already do natural-language payment investigation with sourced data and confirmation, and enterprise platforms already ship plan approval, allow-listing, traces, and audit logs.
 - How unique is it? **Distinct as a product prototype; not unique as technology or product category.** The differentiator is the explicit, inspectable safety loop and the fact that the app's real UI state changes, not the parser or the workflow concept.
-- How useful is it? **Useful as a demo and as a design pattern; limited as a product.** The underlying user need (fewer navigation steps, explainable automation) is well supported by adoption data. This specific prototype is deliberately not useful for real payment operations: 34 synthetic records, a small supported grammar, no provider integration, and no real auth. It does persist the audit trail and workspace state locally, but not on a server.
+- How useful is it? **Useful as a demo and as a design pattern; limited as a product.** The underlying user need (fewer navigation steps, explainable automation) is well supported by adoption data. This specific prototype is deliberately not useful for real payment operations: 34 synthetic records, a small supported grammar, no provider integration, and no real auth. It does persist session audit events in local SQLite through a read-only API, but has no production tenancy or identity.
 - Do users like and appreciate it? **Unknown for IntentDesk; no user testing exists.** Comparable governed-AI and natural-language-analytics products score well (roughly 4.4–4.7/5 on G2) and show real adoption, which suggests the *pattern* is appreciated, but that cannot be transferred to this prototype without testing.
 
 ## 2. Competitor landscape
@@ -33,7 +33,7 @@ Sources for this table: Stripe documentation and blog posts listed in section 6;
 ### Genuinely distinctive in this prototype
 
 - **Plan as a first-class user object.** The user sees an ordered, typed list of actions and can cancel before anything changes. Many assistants summarise intent but do not expose an executable contract.
-- **Deterministic, offline core.** No LLM, backend, network call, or credential is needed. The demo cannot produce a novel unsafe action because the action union is closed (`src/types/domain.ts:28–32`, `src/features/intent/validatePlan.ts:60–75`).
+- **Deterministic core with a bounded local API.** No LLM, external API, or credential is needed. The primary path calls a read-only Express + SQLite API; the browser repeats the same domain calls against bundled records when the API is offline. The demo cannot produce a novel unsafe action because the action union is closed (`src/types/domain.ts:28–32`, `src/features/intent/validatePlan.ts:60–75`).
 - **Same path for manual and intent workflows.** Both call `filterPayments`/`countByField` (`src/features/payments/filterPayments.ts:3–34`), so the comparison between manual and intent-driven work is fair.
 - **Confirmation-gated export with a visible audit trail.** A second explicit click is required before any file is produced (`src/app/workspace/IntentPanel.tsx`, `src/app/storage.ts`). Audit events survive a reload, are validated on read, and are capped at 60.
 - **Honest framing.** Landing, access, and workspace screens repeatedly state that data is synthetic and no payment provider is connected.
@@ -42,7 +42,7 @@ Sources for this table: Stripe documentation and blog posts listed in section 6;
 
 - Verification is stronger than the original plan but not fully independent: the selected set and the expected set are both produced with `matchesPayment`, so the predicate itself is not proven by the check. The count, duplicate, group-reconciliation, and read-only-integrity checks add independent structure, and tests cover a tampered selection. A production system would verify against a separate query or source-of-truth snapshot.
 - The access screen is an explicit demo route, not authentication; this is disclosed but must not be presented as a security control.
-- There is no server-side permission enforcement, persistence, real data source, or multi-user story.
+- Server-side permission enforcement and persistence exist in the local API, but production auth, tenant isolation, a real data source, and a multi-user story do not.
 
 **Verdict:** the idea is not new; the *framing and pedagogical clarity* are. Position it as a demo of “safe, inspectable intent execution” rather than as a novel platform.
 
@@ -64,7 +64,7 @@ Sources for this table: Stripe documentation and blog posts listed in section 6;
 
 - **Likely appreciated in a product review context:** the flow is legible, the safety story is explicit, and the UI shows the plan and its effects. Reviewers/evaluators are likely to value the transparency.
 - **Not yet validated with actual support analysts.** No interviews, usability sessions, task-completion measurements, or satisfaction scores exist. The project's own success measures call for recording real interaction counts rather than inventing percentages (`docs/PRODUCT_BRIEF.md:81–88`).
-- **Practical usefulness today is low** outside the demo: a small supported grammar, 34 records, client-side state, no real auth, and no provider. The value is in proving a workflow pattern, not in replacing an analyst.
+- **Practical usefulness today is low** outside the demo: a small supported grammar, 34 records, a local read-only API, no real auth, and no provider. The value is in proving a workflow pattern, not in replacing an analyst.
 
 ### Suggested validation plan (cheap, credible)
 
@@ -86,8 +86,8 @@ Completed after the first research pass:
 
 Still open for a production version:
 
-- Server-side authorization and tenant isolation.
-- A real read-only payment API with retention and monitoring.
+- Production authentication, authorization, and tenant isolation.
+- A production-hardened read-only payment API with retention, monitoring, and backups.
 - Independent verification against a separate source of truth.
 - A measured study with support analysts.
 - Deployment and a recorded walkthrough for the release.

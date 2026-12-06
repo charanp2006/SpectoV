@@ -4,7 +4,9 @@ Target length: 3–4 minutes, under the 5-minute submission limit. Use synthetic
 
 ## Before recording
 
+- [ ] Start the companion API (`cd ../spectov-backend && npm run db:reset && npm run dev`) and confirm `/api/health` is 200.
 - [ ] Use a known starting state: landing page, light theme, 1440px or 1280px viewport.
+- [ ] Confirm the workspace header reads **API connected**.
 - [ ] Clear or frame the audit history intentionally.
 - [x] Live site verified signed out on 05 Dec 2026: `/`, `/access`, `/workspace`, and `/activity` all return 200.
 - [ ] Re-check the live routes immediately before recording.
@@ -23,7 +25,7 @@ Target length: 3–4 minutes, under the 5-minute submission limit. Use synthetic
 
 > "A support analyst gets a simple question: what failed today, why, and can I have a report? Today that means opening a payment area, choosing a date, filtering status, grouping reasons, checking rows, and preparing an export. IntentDesk turns that into one reviewable request while keeping the analyst in control."
 
-Point to the ledger hero and the operating-limits strip. Mention that this is a read-only demo with fictional data.
+Point to the ledger hero and the operating-limits strip. Mention that this is a read-only demo with fictional data, backed by a local SQLite API with an offline fallback.
 
 ## 0:20–0:35 — Demo access
 
@@ -67,7 +69,7 @@ Point to each numbered action and the capability badge.
 
 > "Nothing has changed yet. I can cancel without side effects, or run the plan."
 
-Click **Run verified plan**.
+Click **Run plan**.
 
 **Say:**
 
@@ -105,7 +107,7 @@ Open **Activity**. Point to the denied event and the successful run events.
 
 **Say:**
 
-> "The core is deterministic TypeScript: parse into a typed intent, build a plan, validate the plan against an allow-list, execute against real app state, recompute the result independently, and record the audit trail. There is no model, backend, API key, or payment provider in the demo. That is a deliberate scope choice for a reliable, honest prototype."
+> "The core is deterministic TypeScript, shared by a local Express and SQLite API and the browser fallback: parse into a typed intent, build a plan, validate it against an allow-list, execute against real app state, recompute the result independently, and record the audit trail. There is no model, API key, or payment provider. That is a deliberate scope choice for a reliable, honest prototype."
 
 ## 3:20–3:40 — Close
 
@@ -124,11 +126,12 @@ Resize to 390px or show the mobile view. Switch theme.
 ## Q&A notes
 
 - **Is there an LLM?** No. The parser is a deterministic supported grammar. A future version could map a model to the same typed schema, but it would still pass through the same validator.
-- **Is this secure?** The client-side boundary demonstrates product behavior, not production security. A real service must enforce authorization on a trusted server.
+- **Is this secure?** The local API demonstrates a real server-side boundary, but not production security. Production authorization, tenant isolation, retention, and monitoring are still required.
 - **Why synthetic data?** To keep the demo safe, reproducible, and independent of a payment provider.
 - **What is verified?** Correct status/date rows, no omissions, unique count, reconciled groups, and unchanged payment records.
-- **What would scale?** The typed action catalog, pure domain functions, and report contract. A server API and tenant authorization would come next.
-- **What is not done?** The walkthrough recording is still pending; real auth, provider integration, and production retention/compliance are out of scope for this frontend-only prototype.
+- **What would scale?** The typed action catalog, shared domain functions, report contract, and Express route/service/database split. Tenant authorization and production deployment hardening would come next.
+- **What if the API is offline?** The header changes to **Local fallback** and the same domain functions run against the bundled ledger.
+- **What is not done?** The walkthrough recording is still pending; real auth, provider integration, and production retention/compliance are out of scope for this prototype.
 
 ## Do not claim
 

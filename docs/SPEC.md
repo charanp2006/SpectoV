@@ -22,7 +22,7 @@ An operations or customer-support analyst investigating failed payment attempts 
 2. Keep every planned action inspectable before it runs.
 3. Make permission denial a first-class, visible outcome.
 4. Prove the result instead of merely displaying it.
-5. Keep the demo deterministic, local, and independent of a model or backend.
+5. Keep the demo deterministic, local by default, and independent of a model or third-party runtime API.
 6. Present the work as a designed product, not a chat wrapper.
 
 ## Non-goals
@@ -30,7 +30,7 @@ An operations or customer-support analyst investigating failed payment attempts 
 - Real payment processing, refunds, captures, retries, or provider integration.
 - General natural-language understanding.
 - Real authentication, multi-tenancy, or customer records.
-- Server-enforced authorization in this prototype.
+- Production authentication, tenant authorization, or multi-tenancy.
 - Autonomous or irreversible financial actions.
 - Claims of production security, compliance, or model accuracy.
 
@@ -134,14 +134,14 @@ JSON and CSV are generated from the same verified report object. CSV cells are e
 - The workspace visibly changes, rather than only returning text.
 - A refund request is denied and audited.
 - Verification fails closed if data or constraints do not reconcile.
-- Typecheck and unit tests pass.
-- The build runs without a backend, API key, or network call.
+- Frontend and API typecheck and tests pass.
+- The workspace runs against the local read-only API and remains usable through the bundled fallback.
 - The team can honestly explain what is implemented and what is not.
 
 ## Out of scope for this prototype
 
-- Deployment credentials and production infrastructure.
+- Production infrastructure, secrets, retention, and monitoring.
 - A recorded demo video at the time of writing.
-- A server-side authorization model.
+- A production authentication and tenant-authorization model.
 - Model-generated plans.
 - Real payment-provider data.

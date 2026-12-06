@@ -4107,6 +4107,19 @@ svg {
   animation: desk-pulse 3.2s ease-in-out infinite;
 }
 
+.desk-status-connecting .desk-status-dot {
+  background: var(--warning, #d9a441);
+}
+
+.desk-status-offline {
+  color: var(--muted);
+}
+
+.desk-status-offline .desk-status-dot {
+  background: var(--muted);
+  animation: none;
+}
+
 .desk-profile {
   display: inline-flex;
   align-items: center;

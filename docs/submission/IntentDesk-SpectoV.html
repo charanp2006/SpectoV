@@ -819,14 +819,14 @@
     </div>
     <div class="cover-grid">
       <div>
-        <p class="eyebrow">A frontend-only product prototype</p>
+        <p class="eyebrow">A verified, read-only product prototype</p>
         <h1>IntentDesk<span class="accent">.</span></h1>
         <p class="lede">Turn a plain-language payment investigation into a visible plan, a verified workspace change, and a receipt.</p>
         <p class="cover-byline"><span>Submitted by <strong>Charan P</strong></span><span>Project ID <strong>SNH-WD-05</strong></span></p>
         <div class="meta-row">
           <div><span>Live demo</span><strong>intent-desk.charanp.tech</strong></div>
           <div><span>Source</span><strong>github.com/charanp2006/SpectoV</strong></div>
-          <div><span>Date</span><strong>05 Dec 2026</strong></div>
+          <div><span>Date</span><strong>06 Dec 2026</strong></div>
         </div>
       </div>
       <div>
@@ -884,7 +884,7 @@
         <div class="flow-card"><span class="num">01 · Request</span><h3>Describe the goal</h3><p>A small deterministic grammar for dates, status, grouping, search, and reports.</p></div>
         <div class="flow-card"><span class="num">02 · Plan</span><h3>Inspect every action</h3><p>Typed actions, capability labels, assumptions, and a before/after workspace delta.</p></div>
         <div class="flow-card"><span class="num">03 · Verify</span><h3>Recompute the result</h3><p>False positives, omissions, counts, groups, and read-only integrity all pass or fail closed.</p></div>
-        <div class="flow-card"><span class="num">04 · Receipt</span><h3>Keep the evidence</h3><p>Verified report, explicit export, and a timestamped audit trail stored in the browser.</p></div>
+        <div class="flow-card"><span class="num">04 · Receipt</span><h3>Keep the evidence</h3><p>Verified report, explicit export, and a timestamped audit trail in SQLite.</p></div>
       </div>
     </div>
     <div class="footer"><span>03</span><span class="foot-rule"></span><span>Solution</span></div>
@@ -945,7 +945,7 @@
   <section class="slide dark">
     <div class="topline">
       <span>05 · Web Development track</span>
-      <span>Client-only by design</span>
+      <span>Full-stack, local by design</span>
     </div>
     <p class="eyebrow">Architecture</p>
     <h2 style="font-size:56px;">A real product surface.<br>A deliberately small boundary.</h2>
@@ -956,36 +956,36 @@
         <ul>
           <li>Landing, access, workspace, activity</li>
           <li>Clean paths and deep links</li>
-          <li>Responsive layout, themes, keyboard paths</li>
-          <li><code>App.tsx · Workspace.tsx</code></li>
+          <li>Typed API client + offline fallback</li>
+          <li><code>App.tsx · Workspace.tsx · api.ts</code></li>
         </ul>
       </div>
       <div class="arch-arrow">→</div>
       <div class="arch-card">
         <span class="kicker">Layer 02</span>
-        <h3>Deterministic domain core</h3>
+        <h3>Shared domain core</h3>
         <ul>
           <li>Parse, plan, validate, execute</li>
           <li>Independent verification and reports</li>
-          <li>Pure TypeScript; no model call</li>
+          <li>Same functions in API and browser</li>
           <li><code>parseIntent · validatePlan · executePlan</code></li>
         </ul>
       </div>
       <div class="arch-arrow">→</div>
       <div class="arch-card">
         <span class="kicker">Layer 03</span>
-        <h3>Browser state</h3>
+        <h3>Read-only API + SQLite</h3>
         <ul>
-          <li>34 bundled synthetic records</li>
-          <li>Versioned audit persistence</li>
-          <li>Capped at 60 events</li>
-          <li><code>payments.ts · storage.ts</code></li>
+          <li>Express 5, 34 synthetic records</li>
+          <li>Session audit persisted in SQLite</li>
+          <li>Automatic browser fallback</li>
+          <li><code>routes · db.ts · storage.ts</code></li>
         </ul>
       </div>
     </div>
     <div class="none-strip">
-      <strong>None by design</strong>
-      <p>No backend · no database · no external API · no auth service · no payment provider · no runtime secrets</p>
+      <strong>Bounded by design</strong>
+      <p>Local read-only API · no auth service · no model call · no payment provider · no runtime secrets</p>
     </div>
     <div class="footer"><span>06</span><span class="foot-rule"></span><span>Architecture</span></div>
   </section>
@@ -1033,10 +1033,10 @@
         <div class="stat-grid">
           <div class="stat"><strong>5/5</strong><span>Run checks passed</span></div>
           <div class="stat"><strong>4/4</strong><span>Live view checks</span></div>
-          <div class="stat"><strong>14/14</strong><span>Deterministic tests</span></div>
+          <div class="stat"><strong>23/23</strong><span>Automated tests</span></div>
           <div class="stat"><strong><em>0</em></strong><span>Payment records changed</span></div>
         </div>
-        <p class="fine" style="margin-top:20px;">Typecheck passes. Production build passes. Lint is blocked by a local Windows Application Control policy on the oxlint native binding; this is documented rather than claimed.</p>
+        <p class="fine" style="margin-top:20px;">Frontend 14 tests and API 9 tests pass; both typecheck and build. Browser E2E passes with the API online and offline. Lint is blocked by a local Windows policy on oxlint's native binding.</p>
       </div>
     </div>
     <div class="footer"><span>08</span><span class="foot-rule"></span><span>Evidence</span></div>
@@ -1049,7 +1049,7 @@
       <span>Honest scope</span>
     </div>
     <p class="eyebrow">What is shipped, and what is not</p>
-    <h2 style="font-size:54px;">A complete frontend.<br>No imaginary backend.</h2>
+    <h2 style="font-size:54px;">A complete workflow.<br>A real local API.</h2>
     <div class="check-grid">
       <div class="check-col">
         <h3>Implemented</h3>
@@ -1057,6 +1057,7 @@
           <li>Public landing, demo access, workspace, and activity routes</li>
           <li>Deterministic intent parser, typed plans, and runtime allow-list</li>
           <li>Real workspace state changes, independent verification, and reports</li>
+          <li>Local Express + SQLite read-only API with session audit persistence</li>
           <li>Persisted audit trail with success, denial, cancellation, and failure</li>
           <li>Responsive layout, light/dark themes, reduced motion, keyboard paths</li>
           <li>Static build with SPA fallback configuration</li>
@@ -1068,13 +1069,13 @@
           <li>Real payment-provider integration</li>
           <li>Server-side authorization and tenant isolation</li>
           <li>Real accounts and production authentication</li>
-          <li>Server persistence, retention policy, and monitoring</li>
+          <li>Retention policy, monitoring, and deployment hardening</li>
           <li>General natural-language understanding or model-generated plans</li>
           <li>Production security, compliance, or accuracy claims</li>
         </ul>
         <div class="none-callout">
-          <strong>Backend / database / API / auth</strong>
-          <p>None by design. The product boundary is explicit, and the next server-shaped step is documented without pretending it already exists.</p>
+          <strong>Production auth / provider / model</strong>
+          <p>Not implemented. The local API is a demonstrable boundary, not a production payments backend.</p>
         </div>
       </div>
     </div>
@@ -1106,7 +1107,7 @@
           <div><span>Source</span><a href="https://github.com/charanp2006/SpectoV">github.com/charanp2006/SpectoV</a></div>
           <div><span>Walkthrough</span><strong>Linked in the submission form</strong></div>
         </div>
-        <p class="fine" style="margin-top:22px;">Frontend-only · React 19 · TypeScript · Vite · synthetic data only</p>
+        <p class="fine" style="margin-top:22px;">React 19 · TypeScript · Vite · Express · SQLite</p>
       </div>
     </div>
     <div class="footer"><span>10</span><span class="foot-rule"></span><span>Thank you</span></div>

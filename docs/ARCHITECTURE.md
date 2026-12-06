@@ -2,11 +2,11 @@
 
 ## Overview
 
-IntentDesk is a client-side React application with a deterministic TypeScript domain core. The demo does not depend on a model, backend, payment provider, or network request. That constraint makes the workflow repeatable and keeps the focus on product behavior: intent interpretation, workflow generation, permission validation, execution, verification, failure handling, and auditability.
+IntentDesk is a React application with a deterministic TypeScript domain core shared by a local Express + SQLite API and the browser fallback. The API is the primary data and audit source; when it is unavailable, the same pure functions run against the bundled synthetic ledger. Neither path depends on a model, payment provider, or third-party runtime API. That constraint makes the workflow repeatable and keeps the focus on product behavior: intent interpretation, workflow generation, permission validation, execution, verification, failure handling, and auditability.
 
 ```mermaid
 flowchart TD
-    A[Request text] --> B[parseIntent]
+    A[Request text] --> B[Express API / parseIntent]
     B --> C{Intent result}
     C -->|intent| D[buildPlan]
     C -->|clarification| E[Ask for a clearer request]
@@ -23,10 +23,12 @@ flowchart TD
     N -->|fail| P[Failed outcome]
     O --> Q[Report preview]
     Q --> R[Explicit JSON or CSV export]
-    K --> S[Audit events persisted]
+    K --> S[(SQLite audit_events)]
     L --> S
     F --> S
     R --> S
+    L -. API offline .-> T[Bundled fallback ledger]
+    T --> M
 ```
 
 ## Module map
@@ -68,6 +70,7 @@ src/
 │       ├── filterPayments.ts    filtering, grouping, verification
 │       └── buildReport.ts       verified report + JSON/CSV
 ├── lib/
+│   ├── api.ts                   typed client + offline fallback
 │   ├── download.ts              blob download, clipboard fallback
 │   └── format.ts                currency/number/time formatting
 ├── types/
@@ -75,7 +78,14 @@ src/
 └── main.tsx                     browser entry
 ```
 
-Domain modules are pure functions wherever practical. React owns orchestration, view state, persistence, and rendering. The UI does not reimplement filtering or verification rules.
+The companion `../spectov-backend` repository uses the same domain functions behind
+Express routes and a `node:sqlite` store. It is published separately from the frontend
+repository. Its module map adds `domain/`, `db/`, `services/`, and `http/`;
+`tests/api.test.ts` covers the read-only routes.
+
+Domain modules are pure functions wherever practical. React owns orchestration, view
+state, browser cache, and rendering. The API owns SQLite payments and session audit events.
+The UI does not reimplement filtering or verification rules.
 
 ## Domain contracts
 
@@ -193,30 +203,30 @@ The manual controls call the same filter/group functions. This keeps the intent 
 sequenceDiagram
     actor Analyst
     participant UI as React workspace
-    participant Parser as parseIntent
-    participant Planner as buildPlan / validatePlan
-    participant Executor as executePlan
-    participant Data as Synthetic dataset
-    participant Report as buildReport
-    participant Store as localStorage
+    participant API as Express API
+    participant Domain as parse / plan / validate / execute
+    participant Data as SQLite
+    participant Store as audit_events
 
     Analyst->>UI: Submit request
-    UI->>Parser: Parse text
-    Parser-->>UI: Intent or clarification/denial
-    UI->>Planner: Build and validate plan
-    Planner-->>UI: Allowed plan
+    UI->>API: POST /api/intent/parse
+    API->>Domain: Parse, build, validate
+    Domain-->>API: Intent or clarification/denial
+    API-->>UI: Plan or safe refusal
     Analyst->>UI: Review and run
-    UI->>Executor: Execute plan
-    Executor->>Data: Read fresh snapshot
-    Data-->>Executor: Payment records
-    Executor->>Executor: Filter, group, verify
-    Executor-->>UI: Workspace state + checks
-    UI->>Report: Build from verified rows
-    Report-->>UI: JSON/CSV-ready report
+    UI->>API: POST /api/workflows/execute
+    API->>Domain: Execute validated plan
+    Domain->>Data: Read fresh payment snapshot
+    Domain->>Domain: Filter, group, verify
+    API->>Store: Persist audit events
+    API-->>UI: Workspace state + checks
+    UI->>API: POST /api/reports/preview
+    API-->>UI: JSON/CSV-ready report
     Analyst->>UI: Export explicitly
-    UI->>Store: Persist audit events
-    Store-->>UI: Reload-safe history
 ```
+
+If the API cannot be reached, the client repeats the same domain calls against the
+bundled ledger and marks the header **Local fallback**.
 
 Verification is independent of display:
 
@@ -238,19 +248,21 @@ The report is built only from the current verified result. It includes constrain
 - Filters and section are encoded in the workspace URL, e.g. `/activity?d=last-7&s=Failed&g=reason`.
 - The route parser validates dates, statuses, groups, sort order, and section. Legacy hash links are migrated to paths on first load.
 - Static hosts must rewrite unknown paths to `index.html`; `public/_redirects` and `vercel.json` provide that fallback.
-- Audit events are read from localStorage with runtime validation, capped at 60, and written on change.
+- The API stores 34 synthetic payments and audit events in SQLite. The browser caches validated audit events for reload speed, capped at 60, and writes on change.
+- `X-Session-Id` scopes audit history to a browser session. Invalid or missing IDs fall back to `anonymous`.
 - Theme is persisted separately and applied as `document.documentElement.dataset.theme`.
 - Invalid or stale storage is ignored rather than crashing the app.
 
 ## Safety boundaries
 
 - Read/report capability only.
-- Financial mutations denied in the parser and rejected by runtime validation.
-- No arbitrary URLs, API calls, SQL, shell, or generated code.
-- No request text sent off-device.
-- No secrets or real payment data in the bundle.
-- Demo access is explicitly not authentication.
-- Front-end permission checks demonstrate behavior; production authorization must be enforced server-side.
+- Financial mutations denied in the parser, runtime validation, and API.
+- No endpoint updates a payment row; every run snapshots payment IDs, statuses, amounts, and reasons before and after.
+- No arbitrary URLs, SQL, shell, or generated code. Audit events are the only writes.
+- Request text is sent only to the configured API origin (`VITE_API_BASE_URL`), never to a model or payment provider.
+- No secrets or real payment data in the bundle or database.
+- Demo access is explicitly not authentication. The local API is not production authorization.
+- A production system still needs authentication, tenant isolation, provider controls, retention, and monitoring.
 
 ## Accessibility and UX
 
@@ -266,4 +278,8 @@ The report is built only from the current verified result. It includes constrain
 
 ## Deployment boundary
 
-The app builds to static files. Any static host can serve it. If a production version were built, the next boundary would be a narrow server API for tenant records and report generation, with authorization and audit retention enforced server-side. Real payment-provider integration is explicitly out of scope for this prototype.
+The frontend builds to static files. Any static host can serve it with an SPA rewrite.
+The API runs on Node 22.5+ with a writable SQLite file or through the included
+Dockerfile. Set `VITE_API_BASE_URL` before building to connect the two; without it,
+the public build uses the bundled fallback. Real payment-provider integration,
+production authorization, and retention remain explicitly out of scope.

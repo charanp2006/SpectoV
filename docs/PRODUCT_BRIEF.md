@@ -16,7 +16,7 @@ An operations or customer-support analyst reviewing a queue of payment attempts 
 
 ## Proposed solution
 
-The user enters a request in natural language. IntentDesk converts a small supported subset into a typed action plan, checks each action against an allow-list and permissions, shows the plan, executes it through the application's ordinary state changes, verifies the result, and records what happened.
+The user enters a request in natural language. IntentDesk converts a small supported subset into a typed action plan, checks each action against an allow-list and permissions, shows the plan, executes it through a local read-only API or bundled fallback, verifies the result, and records what happened.
 
 ```mermaid
 flowchart LR
@@ -45,10 +45,10 @@ flowchart LR
 3. Recognizes the supported task and its parameters, plus searches and supported date variants.
 4. Builds a readable typed plan: set date range, filter failed status, group by reason, prepare report.
 5. Allows the analyst to review or cancel the plan.
-6. Applies filters and grouping to 34 synthetic payment records.
+6. Applies filters and grouping to 34 synthetic payment records through a local Express + SQLite API, with an automatic bundled fallback.
 7. Recomputes the result independently and checks for false positives, omissions, count completeness, reconciled groups, and read-only integrity.
 8. Presents a report preview; JSON/CSV export requires explicit confirmation.
-9. Adds each action and outcome to a timestamped audit history, including denials and cancellations.
+9. Adds each action and outcome to a timestamped session audit history in SQLite, including denials and cancellations.
 10. Denies refunds, captures, deletes, retries, and other mutations rather than pretending to execute them.
 
 ## User value
@@ -70,7 +70,7 @@ flowchart LR
 
 - Real payment processing, refunds, or external provider integrations.
 - Universal natural-language understanding or arbitrary agent behavior.
-- Real authentication, multi-tenant production deployment, or real customer records. Demo access is a front-end sample flow only.
+- Production authentication, tenant authorization, or real customer records. Demo access is a front-end sample flow; audit events are scoped by a demo session header, not a verified identity.
 - Automatically executing irreversible or financial actions.
 - Claiming production-grade security, compliance, or AI accuracy.
 
@@ -102,7 +102,7 @@ The parser rejects unsupported date ranges, grouping fields, empty searches, and
 
 ## Success measures
 
-- The core intent succeeds end-to-end on bundled synthetic data.
+- The core intent succeeds end-to-end on the local API and on bundled synthetic data when the API is offline.
 - For the scripted demo request, the workflow returns only records matching the selected date and failed status.
 - Independent verification confirms no false positives, no omissions, complete counts, reconciled groups, and unchanged records.
 - Every executed step appears in the audit history with outcome and useful details.
@@ -118,7 +118,7 @@ The parser rejects unsupported date ranges, grouping fields, empty searches, and
 | Natural-language parsing is brittle | Support a small explicit grammar and ask for clarification when not understood. |
 | Dangerous action execution | Use typed allow-listed actions; block financial mutations; require explicit export confirmation. |
 | Demo data looks unrealistic | Include varied dates, statuses, amounts, and failure reasons, all clearly marked synthetic. |
-| Demo network or model dependency fails | Keep the MVP deterministic and local; model integration is optional, not required. |
+| Demo network or model dependency fails | The local API is primary and the bundled fallback completes the same workflow; model integration is not required. |
 
 ## Differentiation
 

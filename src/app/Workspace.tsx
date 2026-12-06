@@ -23,7 +23,7 @@ import PaymentsPanel from './workspace/PaymentsPanel'
 import TiltCard from './workspace/TiltCard'
 import WorkspaceHeader from './workspace/WorkspaceHeader'
 import { getWorkflowStages } from './workspace/workflowStage'
-import { getDemoDataset } from '../data/payments'
+import { getDemoDataset, type DemoDataset } from '../data/payments'
 import {
   buildWorkspacePath,
   defaultFilters,
@@ -57,6 +57,16 @@ import {
 import { describeDateRange, formatIsoDate } from '../features/payments/dateRange'
 import { copyText, downloadTextFile } from '../lib/download'
 import { formatCurrency } from '../lib/format'
+import {
+  clearRemoteAudit,
+  executeWorkflowRemote,
+  fetchRemoteAudit,
+  fetchRemoteDataset,
+  parseIntentRemote,
+  previewReportRemote,
+  pushRemoteAudit,
+  type RemoteParseResponse,
+} from '../lib/api'
 import type {
   AuditEvent,
   ReportPayload,
@@ -69,6 +79,8 @@ gsap.registerPlugin(useGSAP)
 const initialPrompt =
   "Show today's failed payments, group them by reason, and prepare a report."
 
+type BackendStatus = 'connecting' | 'online' | 'offline'
+
 interface WorkspaceProps {
   theme: Theme
   onThemeToggle: () => void
@@ -76,7 +88,8 @@ interface WorkspaceProps {
 }
 
 function Workspace({ theme, onThemeToggle, initialSection }: WorkspaceProps) {
-  const [dataset] = useState(() => getDemoDataset())
+  const [dataset, setDataset] = useState<DemoDataset>(() => getDemoDataset())
+  const [backendStatus, setBackendStatus] = useState<BackendStatus>('connecting')
   const today = dataset.today
 
   const [filters, setFilters] = useState<WorkspaceFilters>(() =>
@@ -145,6 +158,36 @@ function Workspace({ theme, onThemeToggle, initialSection }: WorkspaceProps) {
   useEffect(() => {
     writeAuditEvents(auditEvents)
   }, [auditEvents])
+
+  useEffect(() => {
+    let cancelled = false
+
+    async function connectToBackend() {
+      try {
+        const remote = await fetchRemoteDataset()
+        if (cancelled) return
+
+        setDataset({
+          payments: remote.payments,
+          today: remote.today,
+          generatedAt: remote.generatedAt,
+        })
+        setBackendStatus('online')
+
+        const remoteAudit = await fetchRemoteAudit()
+        if (!cancelled && remoteAudit.length > 0) {
+          setAuditEvents(remoteAudit)
+        }
+      } catch {
+        if (!cancelled) setBackendStatus('offline')
+      }
+    }
+
+    void connectToBackend()
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
@@ -285,8 +328,20 @@ function Workspace({ theme, onThemeToggle, initialSection }: WorkspaceProps) {
     { scope: shellRef },
   )
 
+  function recordServer(event: AuditEvent) {
+    setAuditEvents((events) => [event, ...events.filter((item) => item.id !== event.id)].slice(0, 60))
+  }
+
   function record(event: AuditEvent) {
     setAuditEvents((events) => [event, ...events].slice(0, 60))
+    void pushRemoteAudit(event)
+      .then((saved) => {
+        setBackendStatus('online')
+        setAuditEvents((events) =>
+          events.map((item) => (item.id === event.id ? saved : item)),
+        )
+      })
+      .catch(() => setBackendStatus('offline'))
   }
 
   function recordMany(events: AuditEvent[]) {
@@ -315,11 +370,59 @@ function Workspace({ theme, onThemeToggle, initialSection }: WorkspaceProps) {
     input?.focus({ preventScroll: true })
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setPendingPlan(null)
     setReport(null)
     setLastRun(null)
+
+    let remote: RemoteParseResponse | null = null
+    try {
+      remote = await parseIntentRemote(prompt, today)
+      setBackendStatus('online')
+    } catch {
+      setBackendStatus('offline')
+    }
+
+    if (remote) {
+      if (remote.kind === 'denied') {
+        const detail = remote.message ?? 'This request is outside the workspace capabilities.'
+        setMessage(detail)
+        setMessageKind('error')
+        if (remote.auditEvent) {
+          recordServer(remote.auditEvent)
+        } else {
+          record(makeAuditEvent('Financial action denied', 'denied', detail, 'payments.write'))
+        }
+        return
+      }
+
+      if (remote.kind === 'clarification') {
+        setMessage(remote.message ?? 'Add a status, date, customer, or payment ID.')
+        setMessageKind('info')
+        return
+      }
+
+      if (!remote.plan) {
+        setMessage('The API did not return a reviewable plan.')
+        setMessageKind('error')
+        return
+      }
+
+      if (!remote.validation?.allowed) {
+        const detail = remote.validation?.message ?? 'The API rejected the generated plan.'
+        setMessage(detail)
+        setMessageKind('error')
+        record(makeAuditEvent('Workflow validation', 'denied', detail, 'workflow.validate'))
+        return
+      }
+
+      setPendingPlan(remote.plan)
+      setLastRequest(prompt)
+      setMessage('Review the proposed steps before running this workflow.')
+      setMessageKind('info')
+      return
+    }
 
     const parsed = parseIntent(prompt, today)
 
@@ -365,8 +468,67 @@ function Workspace({ theme, onThemeToggle, initialSection }: WorkspaceProps) {
     setMessageKind('info')
   }
 
-  function handleRun() {
+  async function handleRun() {
     if (!pendingPlan) return
+
+    let remote: Awaited<ReturnType<typeof executeWorkflowRemote>> | null = null
+    try {
+      remote = await executeWorkflowRemote(lastRequest, pendingPlan, today)
+      setBackendStatus('online')
+    } catch {
+      setBackendStatus('offline')
+    }
+
+    if (remote) {
+      if (remote.kind === 'denied') {
+        setMessage(remote.message ?? 'The API denied this workflow.')
+        setMessageKind('error')
+        if (remote.auditEvent) recordServer(remote.auditEvent)
+        setPendingPlan(null)
+        return
+      }
+
+      if (remote.kind === 'failed') {
+        setMessage(remote.message ?? 'The API could not verify this workflow.')
+        setMessageKind('error')
+        if (remote.auditEvent) recordServer(remote.auditEvent)
+        setPendingPlan(null)
+        return
+      }
+
+      if (!remote.execution) {
+        setMessage('The API returned an incomplete workflow result.')
+        setMessageKind('error')
+        return
+      }
+
+      const execution = remote.execution
+      setFilters(execution.filters)
+      setManualChanges(0)
+      setSelectedId(null)
+      setPendingPlan(null)
+      setLastRun({
+        count: execution.payments.length,
+        verification: execution.verification,
+        reportPrepared: execution.reportPrepared,
+      })
+      setReport(
+        execution.reportPrepared
+          ? buildReport({
+              payments: execution.payments,
+              filters: execution.filters,
+              verification: execution.verification,
+              request: lastRequest,
+            })
+          : null,
+      )
+      recordMany(execution.auditEvents)
+      setMessage(
+        `API verified. ${execution.payments.length} matching payment${execution.payments.length === 1 ? '' : 's'} found; ${execution.verification.checks.filter((check) => check.passed).length} checks passed.`,
+      )
+      setMessageKind('success')
+      return
+    }
 
     const result = executePlan(pendingPlan, dataset.payments)
 
@@ -408,7 +570,7 @@ function Workspace({ theme, onThemeToggle, initialSection }: WorkspaceProps) {
     )
     recordMany(execution.auditEvents)
     setMessage(
-      `Workflow verified. ${execution.payments.length} matching payment${execution.payments.length === 1 ? '' : 's'} found; ${execution.verification.checks.filter((check) => check.passed).length} checks passed.`,
+      `Workflow verified locally. ${execution.payments.length} matching payment${execution.payments.length === 1 ? '' : 's'} found; ${execution.verification.checks.filter((check) => check.passed).length} checks passed.`,
     )
     setMessageKind('success')
   }
@@ -458,15 +620,29 @@ function Workspace({ theme, onThemeToggle, initialSection }: WorkspaceProps) {
     )
   }
 
-  function handlePrepareReport() {
+  async function handlePrepareReport() {
+    const request = lastRequest || prompt || 'Manual report from the verified workspace view.'
+
+    try {
+      const remote = await previewReportRemote(request, filters, today)
+      setBackendStatus('online')
+      setReport(remote.report)
+      setMessage('API verified and prepared a report preview from the current view.')
+      setMessageKind('success')
+      recordServer(remote.auditEvent)
+      return
+    } catch {
+      setBackendStatus('offline')
+    }
+
     const payload = buildReport({
       payments: visiblePayments,
       filters,
       verification,
-      request: lastRequest || prompt || 'Manual report from the verified workspace view.',
+      request,
     })
     setReport(payload)
-    setMessage('Report preview prepared from the current verified view.')
+    setMessage('Report preview prepared locally from the current verified view.')
     setMessageKind('success')
     record(
       makeAuditEvent(
@@ -565,8 +741,11 @@ function Workspace({ theme, onThemeToggle, initialSection }: WorkspaceProps) {
   function handleClearAudit() {
     setAuditEvents([])
     clearAuditEvents()
-    setMessage('Workflow history cleared from this browser.')
+    setMessage('Workflow history cleared from this browser and the local API.')
     setMessageKind('info')
+    void clearRemoteAudit()
+      .then(() => setBackendStatus('online'))
+      .catch(() => setBackendStatus('offline'))
   }
 
   function handleNavigate(section: WorkspaceSection) {
@@ -587,6 +766,7 @@ function Workspace({ theme, onThemeToggle, initialSection }: WorkspaceProps) {
       <WorkspaceHeader
         theme={theme}
         activeSection={activeSection}
+        backendStatus={backendStatus}
         onThemeToggle={onThemeToggle}
         onNavigate={handleNavigate}
       />
@@ -716,10 +896,16 @@ function Workspace({ theme, onThemeToggle, initialSection }: WorkspaceProps) {
 
           <footer className="page-footer">
             <span>
-              IntentDesk uses {dataset.payments.length} synthetic records for this
-              demonstration.
+              {backendStatus === 'online'
+                ? `IntentDesk uses ${dataset.payments.length} synthetic records from the local verified API.`
+                : `IntentDesk uses ${dataset.payments.length} synthetic records from its bundled fallback ledger.`}
             </span>
-            <span><ShieldCheck size={15} /> No payment provider is connected.</span>
+            <span>
+              <ShieldCheck size={15} />
+              {backendStatus === 'online'
+                ? ' Read-only API · SQLite audit trail · no payment provider.'
+                : ' Local-only fallback · no payment provider.'}
+            </span>
           </footer>
         </div>
       </main>

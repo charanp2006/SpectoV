@@ -4,7 +4,7 @@
 
 IntentDesk turns a plain-language payment investigation goal into a short, reviewable workflow, applies it to the actual workspace state, verifies the result independently, and records every action. It is designed to show the difference between an intent layer and a chat overlay: the user sees the plan, the workspace changes, the result is checked, and the receipt remains.
 
-> **Prototype notice:** all payment records are fictional and bundled with the app. There is no payment provider, authentication service, or real customer data.
+> **Prototype notice:** all payment records are fictional. The workspace ships with a local read-only Node/SQLite API and a bundled fallback ledger, so the demo still works when the API is offline. There is no payment provider, authentication service, or real customer data.
 
 ## Why this exists
 
@@ -14,7 +14,25 @@ The product is deliberately narrow. It can read and report. It cannot refund, ca
 
 ## Run locally
 
-Requirements: Node.js 22.18+ and npm.
+Requirements: Node.js 22.18+ and npm. The submission uses two local packages. The
+frontend lives in this repository; the API lives in a separate companion repository
+(public URL pending publication).
+
+| Package | Location | Purpose |
+|---|---|---|
+| Frontend | this repository | React workspace, fallback ledger, reports, UI |
+| API | `../spectov-backend` locally | Express + SQLite read-only payment and audit API |
+
+Clone the companion API repository beside this checkout as `spectov-backend`, then start
+the API first:
+
+```bash
+cd ../spectov-backend
+npm install
+npm run dev
+```
+
+Then start the frontend in a second terminal:
 
 ```bash
 npm install
@@ -25,20 +43,42 @@ Open the printed local URL. The entry flow is:
 
 `landing → demo access → workspace`
 
+The frontend defaults to `http://127.0.0.1:8787` and shows **API connected** or
+**Local fallback** in the workspace header. Set `VITE_API_BASE_URL` to point at a
+different API origin.
+
 ## Checks
+
+Frontend:
 
 ```bash
 npm run typecheck   # strict TypeScript build
-npm test            # Vitest domain and workflow tests
-npm run lint        # oxlint
+npm test            # 14 Vitest domain and workflow tests
 npm run build       # production bundle
+npm run lint        # oxlint (native binding blocked on some Windows policies)
+```
+
+API:
+
+```bash
+cd ../spectov-backend
+npm run typecheck   # strict TypeScript
+npm test            # 9 API integration tests
+npm run build       # compile to dist/
 ```
 
 `npm run lint` uses the native oxlint binding. If a machine or application-control policy blocks that binary, run the same source through another approved lint runner; the app build itself does not depend on oxlint.
 
-## Static hosting
+## Hosting
 
-The app uses clean paths, so the host must rewrite unknown paths to `index.html`. `public/_redirects` covers Netlify-style hosts and `vercel.json` covers Vercel. For other static hosts, enable the equivalent SPA fallback.
+The frontend uses clean paths, so the host must rewrite unknown paths to `index.html`.
+`public/_redirects` covers Netlify-style hosts and `vercel.json` covers Vercel. For
+other static hosts, enable the equivalent SPA fallback.
+
+The API can run on any Node 22.5+ host with a writable SQLite file. A Dockerfile is
+included in the companion API repository. Set `VITE_API_BASE_URL` to the deployed API origin
+before building the frontend; without it, the public demo uses the bundled fallback
+ledger and the header reads **Local fallback**.
 
 ## Demo flow
 
@@ -57,8 +97,10 @@ The app uses clean paths, so the host must rewrite unknown paths to `index.html`
 - Public landing page with a code-built payment ledger, working method, and explicit operating limits.
 - Demo-only access screen; no credentials collected and no authentication claim.
 - 34 synthetic payment attempts across statuses, methods, dates, and failure reasons.
+- Local Express + SQLite read-only API serving payments, intent parsing, workflow execution, report previews, and session audit events.
+- Automatic API fallback: the bundled ledger keeps the demo usable when the API is offline.
 - Deterministic intent parser for supported requests, date ranges, searches, payment IDs, report intent, and safe clarifications.
-- Typed plan builder and runtime allow-list validation before execution.
+- Typed plan builder and runtime allow-list validation before execution, enforced again server-side.
 - Pre-execution workspace delta showing exactly which filters will change, from current value to proposed value.
 - Review, cancel, and run states with keyboard support (`Ctrl/⌘ + Enter`, `Ctrl/⌘ + K`, `Escape`).
 - Independent result verification:
@@ -68,7 +110,7 @@ The app uses clean paths, so the host must rewrite unknown paths to `index.html`
   - group totals reconcile;
   - payment records were not mutated during the read-only run.
 - Synthetic report preview with JSON and CSV export.
-- Persisted audit trail capped at 60 events, including denied, cancelled, and failed outcomes.
+- Session audit trail capped at 60 events, persisted in SQLite by the API and cached in the browser, including denied, cancelled, and failed outcomes.
 - Clean path routes (`/workspace`, `/activity`) with URL-encoded filters and section deep links.
 - Light/dark themes, responsive layout, visible focus, and accessible status messages.
 - Workspace motion layer: GSAP entrance and panel transitions, a lazily loaded Three.js ledger plaque, Lenis smooth scrolling, and a complete reduced-motion fallback.
@@ -78,7 +120,7 @@ The app uses clean paths, so the host must rewrite unknown paths to `index.html`
 
 ```mermaid
 flowchart TD
-    A[Request text] --> B[Deterministic parser]
+    A[Request text] --> B[Express API / deterministic parser]
     B -->|supported| C[Typed intent]
     B -->|ambiguous| D[Clarification]
     B -->|mutation language| E[Denied and audited]
@@ -93,39 +135,56 @@ flowchart TD
     L -->|passed| N[Verified workspace state]
     N --> O[Report preview]
     O --> P[Explicit export]
-    P --> Q[Audit trail]
+    P --> Q[SQLite audit trail]
+    K --> R[(read-only payments)]
+    Q --> R
 ```
 
-The parser, validator, executor, filters, verification, and report builder are pure TypeScript functions. React owns the page state and renders the workspace. No model call, backend, API key, payment provider, or network request is required for the core demo.
+The parser, validator, executor, filters, verification, and report builder are shared
+TypeScript domain functions. The API owns the SQLite-backed read-only dataset and audit
+trail; React owns the page state and renders the workspace. If the API is unavailable,
+the same pure functions run against the bundled fallback ledger. No model call, API key,
+or payment provider is used.
 
 ## Project map
 
 ```text
-intentdesk/
+SpectoV/                     frontend
 ├── docs/                    Product, architecture, requirements, demo, spec, plan
 ├── public/                  Static assets
 ├── src/
 │   ├── app/                 App composition, routing, theme, storage, UI
 │   │   └── workspace/       Ledger table, intent panel, audit trail
-│   ├── data/                Synthetic payment dataset
+│   ├── data/                Bundled fallback payment dataset
 │   ├── features/intent/     Parse, plan, validate, execute, describe
 │   ├── features/payments/   Date ranges, filtering, verification, reports
-│   ├── lib/                 Formatting, downloads, clipboard
+│   ├── lib/                 Formatting, downloads, clipboard, API client
 │   ├── types/               Shared domain types
 │   └── main.tsx             Browser entry point
 ├── tests/                   Vitest suites
 ├── index.html
 ├── package.json
 └── vite.config.ts
+
+spectov-backend/             separate companion repository (local path)
+├── src/
+│   ├── domain/              Shared parser, planner, executor, verifier, reports
+│   ├── db/                  SQLite schema, seed, reset
+│   ├── services/            Payments, workflows, audit
+│   └── http/                Express app, routes, schemas, middleware
+├── tests/api.test.ts        9 integration tests
+├── README.md
+└── Dockerfile
 ```
 
 ## Safety boundaries
 
-- Read/report only. Financial mutations are denied at parse time and again by the runtime allow-list.
+- Read/report only. Financial mutations are denied at parse time, by the runtime allow-list, and again by the API.
+- The API exposes no endpoint that updates a payment record; `readOnlyCheck` snapshots the table before and after every run.
 - Report export is a separate explicit action from running the workflow.
 - Verification can fail the run instead of presenting a bad result.
 - Audit history stores only the workflow labels, safe details, capabilities, outcomes, and timestamps.
-- Front-end checks demonstrate product behavior; they are not a production security boundary. A real service must enforce authorization on a trusted server.
+- The local API is a demonstration boundary, not production authorization. A deployed production system still needs real authentication, tenant isolation, provider controls, retention, and monitoring.
 
 ## Product principles
 
@@ -137,7 +196,7 @@ IntentDesk focuses on the full trust loop, not just the request: interpret the g
 | Least privilege | Runtime read/report allow-list; mutation requests denied and audited |
 | Independent verification | Recompute selection, omissions, duplicates, group totals, read-only integrity |
 | Honest failure | Clarification, denial, cancellation, validation failure, verification failure |
-| Durable evidence | Timestamped audit trail persisted locally and capped |
+| Durable evidence | Timestamped audit trail persisted in SQLite and capped |
 | Product craft | Ledger-room workspace, responsive layout, themes, keyboard paths |
 
 ## Documentation
@@ -154,18 +213,23 @@ IntentDesk focuses on the full trust loop, not just the request: interpret the g
 - [Research notes](docs/RESEARCH.md)
 - [Plan 2.0 and submission checklist](docs/PLAN_2.0.md)
 - [Submission assets](docs/submission/)
+- Local API README: `../spectov-backend/README.md` (separate repository; public URL pending)
 
 ## Data and privacy
 
-All records are synthetic and bundled. Demo access does not create an account. Audit events and theme preference use browser localStorage. Do not enter real payment credentials, personal information, or confidential business data. The app does not send request text to an external service.
+All records are synthetic. The local API stores payments and session audit events in a
+SQLite file; the browser keeps a cache and the theme preference in localStorage. Demo
+access does not create an account. Do not enter real payment credentials, personal
+information, or confidential business data. Request text is sent only to the configured
+local API origin (`VITE_API_BASE_URL`), never to a model or payment provider.
 
 ## Limitations and next steps
 
 - The parser is a deterministic supported subset, not general natural-language understanding.
-- All data and permissions are client-side; production authorization belongs on a server.
-- Audit history is local to one browser and can be cleared.
-- The public site is deployed and verified signed out; the walkthrough video is still to be recorded.
-- A production version would need a narrow server API, tenant authorization, real payment-provider controls, retention policy, and monitoring. None of that is claimed by this frontend-only prototype.
+- The API is local/demo-scoped; production authorization, tenant isolation, and provider controls are not implemented.
+- Audit history is scoped to a browser session and capped at 60 events.
+- The public site is deployed and verified signed out; it uses the bundled fallback until a deployed API URL is configured.
+- A production version would add real authentication, tenant authorization, payment-provider controls, retention policy, and monitoring. None of that is claimed by this prototype.
 
 ## License
 

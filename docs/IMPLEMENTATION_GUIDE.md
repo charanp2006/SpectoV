@@ -6,7 +6,8 @@
 - Vite 8 for local development and a static production bundle.
 - Plain CSS with custom properties for a dependency-light design system.
 - Vitest for deterministic domain/workflow tests.
-- Local synthetic fixtures; no server, model API, or payment provider.
+- Express 5 + TypeScript + `node:sqlite` for a local read-only API and session audit store.
+- Synthetic fixtures; no model API, authentication service, or payment provider.
 
 The stack is deliberately small. The product behavior lives in pure TypeScript functions, which makes it testable without a browser and keeps the UI an orchestration layer rather than a second implementation of the rules.
 
@@ -14,23 +15,27 @@ The stack is deliberately small. The product behavior lives in pure TypeScript f
 
 ```mermaid
 flowchart TD
-    A[Request] --> B[parseIntent]
+    A[Request] --> B[Express API / parseIntent]
     B -->|intent| C[buildPlan]
     B -->|clarification or denial| D[No plan]
     C --> E[validatePlan]
     E -->|allowed| F[Review]
     E -->|invalid| G[Show validation failure]
-    F -->|cancel| H[Audit cancellation]
+    F -->|cancel| H[API audit event]
     F -->|run| I[executePlan]
     I --> J[filterPayments + verification]
     J -->|passed| K[buildReport]
     J -->|failed| L[Show failed result]
     K --> M[Export JSON or CSV]
+    I --> N[(SQLite audit)]
+    B -. API offline .-> O[Bundled fallback]
+    O --> C
 ```
 
 ### 1. Parse
 
-`parseIntent.ts` recognizes a small grammar:
+`POST /api/intent/parse` uses `parseIntent.ts` and the same grammar as the browser
+fallback. The parser recognizes:
 
 - status words;
 - today / yesterday / last N days / explicit ISO range / all dates;
@@ -61,7 +66,10 @@ Do not rely on TypeScript unions for data that could later arrive from an extern
 
 ### 4. Execute
 
-`executePlan.ts` takes a fresh `DemoDataset` snapshot and the validated plan. It resolves the date range, filters records, computes groups, verifies the selection, and returns a new workspace state plus stages. It does not mutate the source records.
+`executePlan.ts` takes a fresh dataset snapshot and the validated plan. It resolves the
+date range, filters records, computes groups, verifies the selection, and returns a new
+workspace state plus stages. It does not mutate the source records. The API reads the
+snapshot from SQLite; the offline fallback reads the bundled ledger.
 
 ### 5. Report
 
@@ -70,7 +78,9 @@ Do not rely on TypeScript unions for data that could later arrive from an extern
 ## State ownership
 
 - `App.tsx` owns the public page route and theme.
-- `Workspace.tsx` owns filters, sort, selected section, active plan, execution result, report readiness, and audit state.
+- `Workspace.tsx` owns filters, sort, selected section, active plan, execution result, report readiness, backend status, and audit state.
+- `lib/api.ts` owns API base URL, session ID header, typed requests, health status, and fallback decisions.
+- The Express API owns payments, server-side validation, SQLite, and session audit persistence.
 - `PaymentsPanel.tsx` renders filters, groups, the ledger, and live verification.
 - `IntentPanel.tsx` renders the request form, plan review, execution summary, report preview, copy, and export controls.
 - `AuditTrail.tsx` renders ordered events and clear-history confirmation.
@@ -115,7 +125,10 @@ Build from the existing `InvestigationReport` object. Add a serializer and a tes
 
 ### Replace the dataset
 
-Preserve the `Payment` contract and the stable `today`/`createdAt` shape. Update verification tests so counts and dates remain explicit. Never add real customer or payment data.
+Preserve the `Payment` contract and the stable `today`/`createdAt` shape. Update
+`src/data/payments.ts` for fallback and the companion repository's `src/db/` for SQLite, then run
+`npm run db:reset` so relative dates stay meaningful. Update verification tests so counts
+and dates remain explicit. Never add real customer or payment data.
 
 ## Verification checklist
 
@@ -128,9 +141,12 @@ Preserve the `Payment` contract and the stable `today`/`createdAt` shape. Update
 - [x] Denied actions are visible, audited, and do not mutate payment data.
 - [x] Audit distinguishes success, denial, cancellation, and failure.
 - [x] Keyboard use can submit, review, run, cancel, and navigate.
-- [x] No network/API key is needed for the core demo.
-- [x] Unit tests cover parsing, validation, execution, verification, reports, and routing.
-- [ ] Public deployment and signed-out link verification.
+- [x] The API is the primary path; the bundled ledger is an automatic offline fallback.
+- [x] No model key or third-party runtime API is needed.
+- [x] Frontend tests cover parsing, validation, execution, verification, reports, and routing.
+- [x] API tests cover health, filters, parsing, execution, reports, audit, and read-only enforcement.
+- [x] Public deployment and signed-out link verification.
+- [x] Browser E2E verified with API online and stopped.
 - [ ] Demo video recorded and backed up.
 - [x] Final production build.
 
@@ -139,16 +155,17 @@ Preserve the `Payment` contract and the stable `today`/`createdAt` shape. Update
 | Priority | Task |
 |---|---|
 | 1 | Re-check latest visual fixes at desktop and 390px |
-| 2 | Run `npm run typecheck`, `npm test`, then `npm run build` |
-| 3 | Deploy the static build and verify from a signed-out browser |
+| 2 | Run frontend and API typecheck, tests, and builds |
+| 3 | Deploy the frontend; deploy the API or keep the fallback statement |
 | 4 | Record the 3–4 minute demo using `DEMO_SCRIPT.md` |
 | 5 | Back up source, docs, and video; submit early |
 
-Do not add a model integration or backend at this stage. The product is stronger with a narrow, verified, honest workflow than with an unverified feature expansion.
+Do not add a model integration or real payment provider at this stage. The product is stronger with a narrow, verified, honest workflow than with an unverified feature expansion.
 
 ## Command notes
 
 ```bash
+# Frontend
 npm install
 npm run dev
 npm run typecheck
@@ -156,6 +173,15 @@ npm test
 npm run lint
 npm run build
 npm run preview
+
+# API
+cd ../spectov-backend
+npm install
+npm run db:reset
+npm run dev
+npm run typecheck
+npm test
+npm run build
 ```
 
 If `npm run lint` fails because the native oxlint binding is blocked by a local application-control policy, that is an environment issue. Do not treat it as a source failure; run the project build and tests instead.
